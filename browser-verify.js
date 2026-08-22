@@ -61,14 +61,21 @@ const snap = page => page.evaluate(() => ({
   eyebrow:  document.getElementById("eyebrow").innerText.trim(),
   nowLabel: document.getElementById("nowLabel").innerText.trim(),
   load:     document.getElementById("load").innerText.trim(),
-  daily:    document.querySelectorAll("#daily .row").length,
-  dailyLabels: [...document.querySelectorAll("#daily .row-t")].map(e => e.innerText.trim()),
-  dailyCount: document.getElementById("dailyCount").innerText.trim(),
-  remakeChip: (document.querySelector("#weekly .chip") || {}).innerText || "",
-  remakeState: (document.querySelector("#weekly .remake") || {}).className || "",
-  remakeWeek: (document.querySelector("#weekly .week") || {}).title || "",
-  steps:    document.querySelectorAll("#steps .step").length,
-  stepProjects: [...document.querySelectorAll("#steps .step-proj")].map(e => e.innerText.trim()),
+  // consolidated list at the top
+  todayItems: document.querySelectorAll("#today .titem").length,
+  todayCount: document.getElementById("todayCount").innerText.trim(),
+  todayOrder: [...document.querySelectorAll("#today .titem")].map(e => e.dataset.cat),
+  daily:    document.querySelectorAll('#today .titem[data-cat="daily"]').length,
+  dailyLabels: [...document.querySelectorAll('#today .titem[data-cat="daily"] .row-t')].map(e => e.innerText.trim()),
+  dailyCount: document.getElementById("todayCount").innerText.trim(),
+  remakeChip: (document.querySelector('#today .titem[data-cat="weekly"] .chip') || {}).innerText || "",
+  remakeState: (document.querySelector('#today .titem[data-cat="weekly"]') || {}).className || "",
+  remakeWeek: ((document.querySelector('#today .titem[data-cat="weekly"] .tick') || {}).dataset || {}).k || "",
+  steps:    document.querySelectorAll('#today .titem[data-cat="step"]').length,
+  stepProjects: [...document.querySelectorAll('#today .titem[data-cat="step"] .cat')].map(e => e.innerText.trim()),
+  rosterLinks: document.querySelectorAll('#today .titem[data-cat="roster"]').length,
+  // roster jump-links are not tickable, so they are not in the done/total
+  todayTickable: document.querySelectorAll("#today .titem .tick[data-k]").length,
   rosterCount: document.getElementById("rosterCount").innerText.trim(),
   b1: document.querySelectorAll("#roster .bucket:nth-of-type(1) .artist .a-name").length,
   b2: document.querySelectorAll("#roster .bucket:nth-of-type(2) .artist .a-name").length,
@@ -102,6 +109,18 @@ const snap = page => page.evaluate(() => ({
     check("op-ed table has 5 sections", s.docRows === 5, String(s.docRows));
     check("socials lane says it cannot check", /cannot check/.test(s.socials), s.socials);
     check("buckets stay separate", s.bucketHeads.length === 2, JSON.stringify(s.bucketHeads));
+    check("one consolidated list holds every kind of task",
+      new Set(s.todayOrder).size >= 4, JSON.stringify([...new Set(s.todayOrder)]));
+    check("consolidated list is ordered by urgency, dailies last",
+      s.todayOrder.lastIndexOf("daily") >= s.todayOrder.lastIndexOf("step"),
+      s.todayOrder.join(","));
+    check("roster is summarised, not exploded, in the top list",
+      s.rosterLinks === 2, String(s.rosterLinks));
+    check("progress denominator counts only tickable rows",
+      s.todayCount.indexOf("/" + s.todayTickable + " done") === 1,
+      s.todayCount + " vs " + s.todayTickable + " tickable");
+    console.log("   consolidated: " + s.todayItems + " items · " + s.todayCount);
+    console.log("   order: " + s.todayOrder.join(" "));
     console.log("   " + s.headline + "   " + s.load);
     console.log("   daily: " + s.dailyLabels.join(" · "));
     console.log("   steps: " + s.stepProjects.join(" · "));
@@ -115,7 +134,7 @@ const snap = page => page.evaluate(() => ({
 
   /* ── B. Same page, opened on later real dates ─────────────────────── */
   section("B. Opened fresh on each of the next 16 days");
-  console.log("   date        headline                 remake        steps  roster    alerts");
+  console.log("   date        headline                 remake        steps  roster    alerts  consolidated");
   const seen = [];
   for (let i = 0; i < 16; i++) {
     const iso = new Date(Date.UTC(2026, 7, 22 + i)).toISOString().slice(0, 10);
@@ -125,12 +144,15 @@ const snap = page => page.evaluate(() => ({
     check(iso + " no errors", errs.length === 0, errs.join("|"));
     check(iso + " shows its own date", s.nowLabel === iso, s.nowLabel);
     check(iso + " keeps 4 non-negotiables", s.daily === 4, String(s.daily));
+    check(iso + " consolidated list covers steps + dailies + weekly",
+      s.todayItems >= 5 + s.steps, s.todayItems + " items, " + s.steps + " steps");
     check(iso + " two buckets always", s.bucketHeads.length === 2);
     check(iso + " alert rail stays short", s.alertsVisible <= 4,
       s.alertsVisible + " expanded of " + s.alerts.length);
     console.log("   " + iso + "  " + s.headline.padEnd(24) +
       s.remakeChip.padEnd(13) + String(s.steps).padEnd(7) +
-      s.rosterCount.replace(" due · showing ", "/").padEnd(10) + s.alerts.length);
+      s.rosterCount.replace(" due · showing ", "/").padEnd(10) + String(s.alerts.length).padEnd(8) +
+      s.todayItems + " todo");
     await ctx.close();
   }
 
@@ -140,9 +162,9 @@ const snap = page => page.evaluate(() => ({
   const mon = seen.find(x => x.iso === "2026-08-24").s;
   const tue = seen.find(x => x.iso === "2026-08-25").s;
   check("Sunday reads DUE TODAY", /due today/i.test(sun.remakeChip), sun.remakeChip);
-  check("Sunday is styled critical", /due/.test(sun.remakeState), sun.remakeState);
+  check("Sunday remake chip is critical", /due today/i.test(sun.remakeChip), sun.remakeChip);
   check("Monday resets to 6 days left", /6d left/i.test(mon.remakeChip), mon.remakeChip);
-  check("Monday drops the critical styling", !/ due/.test(mon.remakeState), mon.remakeState);
+  check("Monday drops the critical styling", !/crit/.test(mon.remakeState), mon.remakeState);
   check("Monday starts a new week", sun.remakeWeek !== mon.remakeWeek, sun.remakeWeek + " vs " + mon.remakeWeek);
   check("Tuesday continues that week", mon.remakeWeek === tue.remakeWeek);
   console.log("   Sun Aug 23  " + sun.remakeChip + "   (" + sun.remakeWeek + ")");
@@ -210,10 +232,12 @@ const snap = page => page.evaluate(() => ({
   {
     const { ctx, page } = await openAt(browser, "2026-08-24");
     const start = await snap(page);
-    await page.click("#daily .row:nth-child(1) .tick");
-    await page.click("#daily .row:nth-child(2) .tick");
+    const total = start.todayTickable;
+    await page.click("#today .titem:nth-of-type(1) .tick");
+    await page.click("#today .titem:nth-of-type(2) .tick");
     const ticked = await snap(page);
-    check("ticks register", /2\/4 done/.test(ticked.dailyCount), ticked.dailyCount);
+    check("ticks register in the consolidated list",
+      new RegExp("^2/" + total + " done").test(ticked.todayCount), ticked.todayCount);
 
     // Log every roster action shown, twice over, and watch the queue fall.
     const counts = [];
@@ -234,11 +258,12 @@ const snap = page => page.evaluate(() => ({
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.getElementById("headline").textContent !== "—");
     const reloaded = await snap(page);
-    check("ticks survive a reload", /2\/4 done/.test(reloaded.dailyCount), reloaded.dailyCount);
+    check("ticks survive a reload",
+      new RegExp("^2/" + total + " done").test(reloaded.todayCount), reloaded.todayCount);
     check("logged follow-ups survive a reload",
       parseInt(reloaded.rosterCount) < parseInt(start.rosterCount),
       start.rosterCount + " → " + reloaded.rosterCount);
-    console.log("   after reload: " + reloaded.dailyCount + " · roster " + reloaded.rosterCount);
+    console.log("   after reload: " + reloaded.todayCount + " · roster " + reloaded.rosterCount);
     await ctx.close();
   }
 

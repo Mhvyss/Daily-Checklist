@@ -147,6 +147,21 @@ section{margin-bottom:34px;}
 .chip.good{background:var(--good-wash); color:var(--good);}
 .chip.acc{background:var(--accent-wash); color:var(--accent);}
 
+/* ── consolidated "do today" list ─────────────────────────────────────── */
+.prog{height:3px; background:var(--surface-2); border:1px solid var(--line);
+  border-radius:99px; overflow:hidden; margin-bottom:10px;}
+.prog i{display:block; height:100%; width:0; background:var(--accent); transition:width .18s ease;}
+.prog i.full{background:var(--good);}
+.titem .cat{font-family:"IBM Plex Mono",monospace; font-size:9.5px; font-weight:500;
+  letter-spacing:.1em; text-transform:uppercase; color:var(--text-3); margin-bottom:1px;}
+.titem[data-cat="step"] .cat{color:var(--accent);}
+.titem[data-cat="rsvp"] .cat,.titem[data-cat="inbox"] .cat{color:var(--warn);}
+a.rlink{text-decoration:none; color:inherit;}
+a.rlink:hover{background:var(--surface-2);}
+a.rlink .tick{border-color:var(--line); background:transparent;}
+a.rlink .row-main{display:block; flex:1; min-width:0;}
+a.rlink .row-t{display:block;} a.rlink .row-d{display:block;} a.rlink .cat{display:block;}
+
 /* ── weekly remake meter ──────────────────────────────────────────────── */
 .remake{border:1px solid var(--line); border-radius:var(--radius); background:var(--surface);
   padding:13px 15px; display:flex; gap:15px; align-items:center; flex-wrap:wrap;}
@@ -274,22 +289,11 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
 
   <div class="alerts" id="alerts"></div>
 
-  <section id="s-daily">
-    <div class="sec-head"><h2>Every day, no exceptions</h2><span class="rule"></span>
-      <span class="count mono" id="dailyCount"></span></div>
-    <div class="rows" id="daily"></div>
-  </section>
-
-  <section id="s-weekly">
-    <div class="sec-head"><h2>This week</h2><span class="rule"></span></div>
-    <div id="weekly"></div>
-  </section>
-
-  <section id="s-steps">
-    <div class="sec-head"><h2>Today's step on each project</h2><span class="rule"></span>
-      <span class="count mono" id="stepCount"></span></div>
-    <p class="sec-note">One sitting each, back-planned from the deadline. The whole ladder is further down.</p>
-    <div class="rows" id="steps"></div>
+  <section id="s-today">
+    <div class="sec-head"><h2>Do today</h2><span class="rule"></span>
+      <span class="count mono" id="todayCount"></span></div>
+    <div class="prog"><i id="progBar"></i></div>
+    <div class="rows" id="today"></div>
   </section>
 
   <section id="s-cal">
@@ -990,54 +994,11 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
         : "");
     al.classList.toggle("hide", day.warnings.length===0);
 
-    /* daily non-negotiables */
-    var dn = 0;
-    el("daily").innerHTML = day.nonNegotiables.map(function(n){
-      var k = viewDate+"|nn|"+n.id, done = !!store.checks[k]; if(done) dn++;
-      return rowHTML(k, done, n.label, n.detail, n.mins+"m");
-    }).join("");
-    el("dailyCount").textContent = dn+"/"+day.nonNegotiables.length+" done";
-
-    /* weekly remake */
-    var w = day.weekly;
-    var cls = w.status==="due-today" ? "due" : w.status==="tight" ? "tight" : "";
-    var wk = "", names=["M","T","W","T","F","S","S"];
-    for(var i=0;i<7;i++){
-      var d = U.addDays(w.weekOf, i), c = [];
-      if(d < viewDate) c.push("past");
-      if(d === viewDate) c.push("now");
-      if(i===6 && d!==viewDate) c.push("due");
-      wk += '<i class="'+c.join(" ")+'">'+names[i]+'</i>';
-    }
-    var wkKey = "week|"+w.weekOf+"|remake", wkDone = !!store.checks[wkKey];
-    el("weekly").innerHTML =
-      '<div class="remake '+(wkDone?"":cls)+'">'+
-        '<button class="tick'+(wkDone?" on":"")+'" data-k="'+esc(wkKey)+'" aria-pressed="'+wkDone+'" '+
-          'style="'+(wkDone?"background:var(--accent);border-color:var(--accent)":"")+'" aria-label="Mark remake done">'+
-          '<span style="opacity:'+(wkDone?1:0)+';display:grid;color:var(--surface)">'+TICK+'</span></button>'+
-        '<div class="remake-main"'+(wkDone?' style="opacity:.45;text-decoration:line-through"':'')+'>'+
-          '<div class="remake-t">'+esc(w.label)+'</div>'+
-          '<div class="remake-s">'+esc(wkDone ? "Done for the week of "+U.shortDate(w.weekOf)+"." : w.note)+
-          ' Resets Monday.</div></div>'+
-        '<div class="week" title="Week of '+esc(w.weekOf)+'">'+wk+'</div>'+
-        '<span class="chip '+(w.status==="due-today"?"crit":w.status==="tight"?"warn":"acc")+'">'+
-          (wkDone?"done":w.status==="due-today"?"due today":w.daysLeft+"d left")+'</span>'+
-      '</div>';
-
-    /* today's project steps */
-    var sc = 0;
-    el("steps").innerHTML = day.steps.length ? day.steps.map(function(s){
-      var k = viewDate+"|st|"+s.projectId, done = !!store.checks[k]; if(done) sc++;
-      var urg = s.daysToDeadline<=1 ? "crit" : s.daysToDeadline<=3 ? "warn" : "";
-      return '<div class="step'+(done?" done":"")+'">'+
-        '<button class="tick" data-k="'+esc(k)+'" aria-pressed="'+done+'" aria-label="Mark step done">'+TICK+'</button>'+
-        '<div class="step-main"><div class="step-proj">'+esc(s.project)+'</div>'+
-        '<div class="step-t">'+esc(s.text)+'</div>'+
-        '<div class="step-meta">step '+s.stepIndex+' of '+s.stepCount+' &nbsp;·&nbsp; '+esc(s.deadlineLabel)+'</div></div>'+
-        '<div class="row-side"><span class="chip '+urg+'">'+s.daysToDeadline+'d</span>'+
-        '<span class="mins">'+s.mins+'m</span></div></div>';
-    }).join("") : '<div class="row"><div class="row-main"><div class="row-d">No project step scheduled. The ladder resumes tomorrow.</div></div></div>';
-    el("stepCount").textContent = day.steps.length ? sc+"/"+day.steps.length+" done" : "clear";
+    /* One consolidated list. Everything that is genuinely a task today lands
+     * here, ordered by what bites first; the sections below stay as the
+     * detail behind each line. Keys match the ones the detail sections use,
+     * so a tick in either place is the same tick. */
+    renderToday(day);
 
     /* calendar */
     var evs = (live.calendar || E.DATA.calendar);
@@ -1138,6 +1099,102 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
       'Ticks and logged follow-ups are stored in this browser only.';
 
     bindTicks();
+  }
+
+  /* Build the single ordered to-do list for a day. `prio` is what bites
+   * first, not what category it came from. */
+  function todayItems(day){
+    var out = [], w = day.weekly;
+
+    /* Invites that still need an answer, soonest first. */
+    (live.calendar || E.DATA.calendar).forEach(function(e){
+      if(e.rsvp !== "needsAction") return;
+      var d = U.daysBetween(viewDate, e.date);
+      if(d < 0 || d > 10) return;
+      out.push({ key:"rsvp|"+e.date+"|"+e.title, cat:"rsvp", catLabel:"RSVP",
+        prio: d<=2 ? 1 : 6,
+        title:"Answer the invite: "+e.title,
+        detail:U.shortDate(e.date)+" at "+e.time+" — "+(d===0?"today":d===1?"tomorrow":d+" days out"),
+        chip: d<=2 ? '<span class="chip crit">'+d+'d</span>' : '<span class="chip warn">'+d+'d</span>',
+        side:"2m" });
+    });
+
+    /* Inbox items that are actually actions. */
+    day.mail.forEach(function(m){
+      if(!m.urgent && !m.owed) return;
+      out.push({ key:"mail|"+m.id, cat:"inbox", catLabel:"Inbox",
+        prio: m.urgent ? 2 : 5,
+        title:(m.urgent?"Handle":"Reply to")+": "+m.from, detail:m.text,
+        chip: m.urgent ? '<span class="chip crit">action</span>' : '<span class="chip warn">owed</span>',
+        side:"10m" });
+    });
+
+    /* The weekly remake, weighted by how little week is left. */
+    out.push({ key:"week|"+w.weekOf+"|remake", cat:"weekly", catLabel:"This week",
+      prio: w.status==="due-today" ? 0 : w.status==="tight" ? 3 : 8,
+      title:w.label, detail:w.note+" Resets Monday.",
+      chip:'<span class="chip '+(w.status==="due-today"?"crit":w.status==="tight"?"warn":"acc")+'">'+
+        (w.status==="due-today"?"due today":w.daysLeft+"d left")+'</span>',
+      side:w.mins+"m" });
+
+    /* Today's rung on each project. */
+    day.steps.forEach(function(s){
+      out.push({ key:viewDate+"|st|"+s.projectId, cat:"step", catLabel:s.project,
+        prio: s.daysToDeadline<=1 ? 2 : 4,
+        title:s.text,
+        detail:"Step "+s.stepIndex+" of "+s.stepCount+" · "+s.deadlineLabel,
+        chip:'<span class="chip '+(s.daysToDeadline<=1?"crit":s.daysToDeadline<=3?"warn":"")+'">'+
+          s.daysToDeadline+'d</span>',
+        side:s.mins+"m" });
+    });
+
+    /* The four that never move. */
+    day.nonNegotiables.forEach(function(n){
+      out.push({ key:viewDate+"|nn|"+n.id, cat:"daily", catLabel:"Every day",
+        prio:7, title:n.label, detail:n.detail, chip:"", side:n.mins+"m" });
+    });
+
+    out.sort(function(a,b){ return a.prio - b.prio; });
+    return out;
+  }
+
+  function renderToday(day){
+    var items = todayItems(day);
+    var doneN = items.filter(function(i){ return !!store.checks[i.key]; }).length;
+
+    var html = items.map(function(i){
+      var done = !!store.checks[i.key];
+      return '<div class="row titem'+(done?" done":"")+'" data-cat="'+i.cat+'">'+
+        '<button class="tick" data-k="'+esc(i.key)+'" aria-pressed="'+done+'" aria-label="Mark done">'+TICK+'</button>'+
+        '<div class="row-main"><div class="cat">'+esc(i.catLabel)+'</div>'+
+        '<div class="row-t">'+esc(i.title)+'</div>'+
+        (i.detail?'<div class="row-d">'+esc(i.detail)+'</div>':'')+'</div>'+
+        '<div class="row-side">'+(i.chip||"")+'<span class="mins">'+esc(i.side)+'</span></div></div>';
+    }).join("");
+
+    /* Roster work is real work, but it is 8 quick DMs rather than 8 tasks —
+     * it gets one line per bucket that jumps to the working surface below. */
+    var b1 = day.roster.bucketOne.length, b2 = day.roster.bucketTwo.length;
+    function rosterLine(n, label, detail){
+      if(!n) return "";
+      return '<a class="row titem rlink" data-cat="roster" href="#s-roster">'+
+        '<span class="tick" aria-hidden="true" style="border-style:dashed"></span>'+
+        '<span class="row-main"><span class="cat">Roster</span>'+
+        '<span class="row-t">'+esc(label)+'</span>'+
+        '<span class="row-d">'+esc(detail)+'</span></span>'+
+        '<span class="row-side"><span class="chip acc">'+n+'</span><span class="mins">'+(n*4)+'m</span></span></a>';
+    }
+    html += rosterLine(b1, "Send "+b1+" follow-up"+(b1>1?"s":""),
+      "DMed 7+ days ago with no reply and no follow-up yet.");
+    html += rosterLine(b2, "Nudge "+b2+" artist"+(b2>1?"s":""),
+      "They promised a verse or track, then went quiet 7+ days.");
+
+    el("today").innerHTML = html || '<div class="row"><div class="row-main"><div class="row-d">Nothing queued.</div></div></div>';
+    el("todayCount").textContent = doneN+"/"+items.length+" done" +
+      (b1+b2 ? " · "+(b1+b2)+" roster" : "");
+    var pct = items.length ? (doneN/items.length)*100 : 0;
+    el("progBar").style.width = pct+"%";
+    el("progBar").className = pct===100 ? "full" : "";
   }
 
   function rowHTML(key, done, title, detail, side){
