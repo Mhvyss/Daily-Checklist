@@ -1,0 +1,23 @@
+{
+  "name": "daily-checklist",
+  "version": "1.0.0",
+  "description": "",
+  "main": "build.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mhvyss/Daily-Checklist.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Mhvyss/Daily-Checklist/issues"
+  },
+  "homepage": "https://github.com/Mhvyss/Daily-Checklist#readme",
+  "dependencies": {
+    "playwright-core": "^1.62.1"
+  }
+}

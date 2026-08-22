@@ -1,0 +1,1426 @@
+<title>Milan's Day Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Public+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<style>
+/* ── tokens: complete light palette on bare :root ─────────────────────── */
+:root{
+  --ground:#F6F5F1; --surface:#FFFFFF; --surface-2:#F0EFEA; --sunk:#EAE8E1;
+  --line:#DEDCD3; --line-strong:#C6C3B8;
+  --text:#191D21; --text-2:#4A5259; --text-3:#767F87;
+  --accent:#0E5F66; --accent-2:#0B4A50; --accent-wash:#E2EFEF;
+  --crit:#B23124; --crit-wash:#FBE9E6;
+  --warn:#8A6008; --warn-wash:#FAF0DC;
+  --good:#2A6B4C; --good-wash:#E4F1E9;
+  --idle:#6B7681; --idle-wash:#EDEEEC;
+  --shadow:0 1px 2px rgba(25,29,33,.05),0 1px 1px rgba(25,29,33,.04);
+  --radius:5px;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0F1418; --surface:#161D22; --surface-2:#1C242A; --sunk:#111820;
+    --line:#28323A; --line-strong:#3A4750;
+    --text:#E7EDF0; --text-2:#AAB6BE; --text-3:#7D8A93;
+    --accent:#4FC2CC; --accent-2:#7FD8E0; --accent-wash:#12333A;
+    --crit:#FF8E7E; --crit-wash:#3A1E1A;
+    --warn:#E8B23C; --warn-wash:#382B12;
+    --good:#6FCF97; --good-wash:#14301F;
+    --idle:#8B979F; --idle-wash:#1E262C;
+    --shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0F1418; --surface:#161D22; --surface-2:#1C242A; --sunk:#111820;
+  --line:#28323A; --line-strong:#3A4750;
+  --text:#E7EDF0; --text-2:#AAB6BE; --text-3:#7D8A93;
+  --accent:#4FC2CC; --accent-2:#7FD8E0; --accent-wash:#12333A;
+  --crit:#FF8E7E; --crit-wash:#3A1E1A;
+  --warn:#E8B23C; --warn-wash:#382B12;
+  --good:#6FCF97; --good-wash:#14301F;
+  --idle:#8B979F; --idle-wash:#1E262C;
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+}
+
+*{box-sizing:border-box;}
+body{
+  margin:0; background:var(--ground); color:var(--text);
+  font-family:"Public Sans",ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;
+  font-size:15px; line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:940px; margin:0 auto; padding:28px 20px 80px;}
+h1,h2,h3,h4{font-family:Archivo,ui-sans-serif,system-ui,sans-serif; margin:0; text-wrap:balance;}
+.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums;}
+a{color:var(--accent); text-underline-offset:2px;}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:3px;}
+button{font:inherit; color:inherit; cursor:pointer;}
+@media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important;}}
+
+/* ── masthead ─────────────────────────────────────────────────────────── */
+.mast{display:flex; flex-wrap:wrap; align-items:flex-end; gap:16px 24px;
+  padding-bottom:16px; border-bottom:2px solid var(--text); margin-bottom:22px;}
+.mast-id{flex:1 1 260px; min-width:0;}
+.eyebrow{font-family:"IBM Plex Mono",monospace; font-size:10.5px; font-weight:500;
+  letter-spacing:.14em; text-transform:uppercase; color:var(--text-3);}
+.mast h1{font-size:clamp(30px,5.4vw,44px); font-weight:800; letter-spacing:-.025em; line-height:1.02; margin-top:5px;}
+.mast h1 .dow{color:var(--accent);}
+.mast-meta{display:flex; flex-direction:column; gap:7px; align-items:flex-end; text-align:right;}
+.load{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--text-2);}
+.load b{color:var(--text); font-weight:600;}
+
+/* date stepper */
+.stepper{display:flex; align-items:center; gap:0; border:1px solid var(--line-strong);
+  border-radius:var(--radius); overflow:hidden; background:var(--surface);}
+.stepper button{background:none; border:0; padding:6px 11px; color:var(--text-2); line-height:1;}
+.stepper button:hover{background:var(--surface-2); color:var(--text);}
+.stepper .now{font-family:"IBM Plex Mono",monospace; font-size:11px; padding:6px 10px;
+  border-left:1px solid var(--line); border-right:1px solid var(--line); white-space:nowrap;}
+.stepper .today-btn{font-size:11px; letter-spacing:.04em; text-transform:uppercase; font-weight:600;}
+
+/* source status */
+.sources{display:flex; flex-wrap:wrap; gap:6px;}
+.src{display:inline-flex; align-items:center; gap:5px; font-family:"IBM Plex Mono",monospace;
+  font-size:10.5px; padding:3px 8px; border-radius:99px; border:1px solid var(--line-strong);
+  background:var(--surface); color:var(--text-2); white-space:nowrap;}
+.src .dot{width:6px; height:6px; border-radius:50%; background:var(--idle); flex:none;}
+.src[data-s="live"]{border-color:var(--good); color:var(--good);} .src[data-s="live"] .dot{background:var(--good);}
+.src[data-s="stale"]{border-color:var(--warn); color:var(--warn);} .src[data-s="stale"] .dot{background:var(--warn);}
+.src[data-s="off"]{border-color:var(--line-strong); color:var(--text-3);}
+.src[data-s="err"]{border-color:var(--crit); color:var(--crit);} .src[data-s="err"] .dot{background:var(--crit);}
+
+/* ── alerts ───────────────────────────────────────────────────────────── */
+.alerts{display:flex; flex-direction:column; gap:1px; background:var(--line);
+  border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; margin-bottom:26px;}
+.alert{display:flex; gap:11px; padding:11px 14px; background:var(--surface); align-items:flex-start;}
+.alert .sev{flex:none; width:3px; align-self:stretch; border-radius:2px; background:var(--idle);}
+.alert[data-l="high"] .sev{background:var(--crit);}
+.alert[data-l="medium"] .sev{background:var(--warn);}
+.alert[data-l="low"] .sev{background:var(--accent);}
+.alert-more{background:var(--surface);}
+.alert-more>summary{padding:9px 14px; cursor:pointer; font-family:"IBM Plex Mono",monospace;
+  font-size:11px; letter-spacing:.05em; text-transform:uppercase; color:var(--text-2);
+  display:flex; gap:8px; align-items:baseline;}
+.alert-more>summary:hover{background:var(--surface-2); color:var(--text);}
+.alert-more>summary span{font-family:"Public Sans",sans-serif; font-size:11.5px; text-transform:none;
+  letter-spacing:0; color:var(--text-3); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0;}
+.alert-more[open]>summary{border-bottom:1px solid var(--line);}
+.alert-more[open]>summary span{display:none;}
+.alert-more .alert{border-top:1px solid var(--line);}
+.alert-t{font-weight:600; font-size:13.5px; letter-spacing:-.005em;}
+.alert[data-l="high"] .alert-t{color:var(--crit);}
+.alert-b{font-size:12.5px; color:var(--text-2); margin-top:2px;}
+
+/* ── sections ─────────────────────────────────────────────────────────── */
+section{margin-bottom:34px;}
+.sec-head{display:flex; align-items:baseline; gap:10px; margin-bottom:12px; flex-wrap:wrap;}
+.sec-head h2{font-size:12px; font-weight:700; letter-spacing:.13em; text-transform:uppercase;
+  font-family:"IBM Plex Mono",monospace; color:var(--text);}
+.sec-head .rule{flex:1; height:1px; background:var(--line); min-width:20px;}
+.sec-head .count{font-family:"IBM Plex Mono",monospace; font-size:11px; color:var(--text-3);}
+.sec-note{font-size:12.5px; color:var(--text-2); margin:-4px 0 12px; max-width:68ch;}
+
+/* ── task rows ────────────────────────────────────────────────────────── */
+.rows{display:flex; flex-direction:column; gap:1px; background:var(--line);
+  border:1px solid var(--line); border-radius:var(--radius); overflow:hidden;}
+.row{display:flex; gap:11px; padding:10px 13px; background:var(--surface); align-items:flex-start;}
+.row:hover{background:var(--surface-2);}
+.row.done{background:var(--sunk);}
+.row.done .row-main{opacity:.42; text-decoration:line-through; text-decoration-thickness:1px;}
+.tick{flex:none; width:17px; height:17px; margin-top:2px; border:1.5px solid var(--line-strong);
+  border-radius:3px; background:var(--surface); display:grid; place-items:center; padding:0;}
+.tick:hover{border-color:var(--accent);}
+.tick svg{width:11px; height:11px; opacity:0; color:var(--surface);}
+.row.done .tick{background:var(--accent); border-color:var(--accent);}
+.row.done .tick svg{opacity:1;}
+.row-main{flex:1; min-width:0;}
+.row-t{font-size:14px; font-weight:500; letter-spacing:-.005em;}
+.row-d{font-size:12.5px; color:var(--text-2); margin-top:1px;}
+.row-side{flex:none; display:flex; align-items:center; gap:7px; padding-top:1px;}
+.mins{font-family:"IBM Plex Mono",monospace; font-size:11px; color:var(--text-3); white-space:nowrap;}
+
+/* chips */
+.chip{display:inline-flex; align-items:center; gap:4px; font-family:"IBM Plex Mono",monospace;
+  font-size:10px; font-weight:500; letter-spacing:.05em; text-transform:uppercase;
+  padding:2px 6px; border-radius:3px; background:var(--idle-wash); color:var(--text-2); white-space:nowrap;}
+.chip.crit{background:var(--crit-wash); color:var(--crit);}
+.chip.warn{background:var(--warn-wash); color:var(--warn);}
+.chip.good{background:var(--good-wash); color:var(--good);}
+.chip.acc{background:var(--accent-wash); color:var(--accent);}
+
+/* ── weekly remake meter ──────────────────────────────────────────────── */
+.remake{border:1px solid var(--line); border-radius:var(--radius); background:var(--surface);
+  padding:13px 15px; display:flex; gap:15px; align-items:center; flex-wrap:wrap;}
+.remake.due{border-color:var(--crit); background:var(--crit-wash);}
+.remake.tight{border-color:var(--warn);}
+.remake-main{flex:1 1 220px; min-width:0;}
+.remake-t{font-family:Archivo,sans-serif; font-weight:700; font-size:16px; letter-spacing:-.015em;}
+.remake-s{font-size:12.5px; color:var(--text-2); margin-top:1px;}
+.week{display:flex; gap:3px;}
+.week i{width:20px; height:24px; border-radius:2px; background:var(--surface-2);
+  border:1px solid var(--line); display:grid; place-items:center;
+  font-family:"IBM Plex Mono",monospace; font-size:9px; font-style:normal; color:var(--text-3);}
+.week i.past{background:var(--line); color:var(--text-3);}
+.week i.now{background:var(--accent); border-color:var(--accent); color:var(--surface); font-weight:600;}
+.remake.due .week i.now{background:var(--crit); border-color:var(--crit); color:#fff;}
+.week i.due{border-color:var(--crit); border-width:1.5px; color:var(--crit); font-weight:600;}
+
+/* ── project step ─────────────────────────────────────────────────────── */
+.step{display:flex; gap:11px; padding:12px 13px; background:var(--surface); align-items:flex-start;}
+.step:hover{background:var(--surface-2);}
+.step.done .step-main{opacity:.42; text-decoration:line-through;}
+.step-main{flex:1; min-width:0;}
+.step-proj{font-family:"IBM Plex Mono",monospace; font-size:10.5px; letter-spacing:.07em;
+  text-transform:uppercase; color:var(--accent); font-weight:500;}
+.step-t{font-size:14px; font-weight:500; margin-top:2px; letter-spacing:-.005em;}
+.step-meta{font-size:11.5px; color:var(--text-3); margin-top:3px; font-family:"IBM Plex Mono",monospace;}
+
+/* ── roster ───────────────────────────────────────────────────────────── */
+.bucket{border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; margin-bottom:14px;}
+.bucket-head{padding:9px 13px; background:var(--surface-2); border-bottom:1px solid var(--line);
+  display:flex; gap:9px; align-items:baseline; flex-wrap:wrap;}
+.bucket-head h3{font-size:13px; font-weight:700; letter-spacing:-.01em;}
+.bucket-head .why{font-size:11.5px; color:var(--text-2);}
+.artist{display:flex; gap:10px; padding:8px 13px; background:var(--surface);
+  border-top:1px solid var(--line); align-items:center;}
+.artist:hover{background:var(--surface-2);}
+.artist.done{background:var(--sunk);}
+.artist.done .a-name,.artist.done .a-note{opacity:.4; text-decoration:line-through;}
+.tier{flex:none; width:20px; height:20px; border-radius:3px; display:grid; place-items:center;
+  font-family:"IBM Plex Mono",monospace; font-size:10.5px; font-weight:600;
+  background:var(--surface-2); border:1px solid var(--line-strong); color:var(--text-2);}
+.tier[data-t="1"]{background:var(--accent); border-color:var(--accent); color:var(--surface);}
+.tier[data-t="2"]{background:var(--accent-wash); border-color:var(--accent); color:var(--accent);}
+.a-body{flex:1; min-width:0;}
+.a-name{font-weight:600; font-size:13.5px;}
+.a-note{font-size:11.5px; color:var(--text-2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.a-days{flex:none; font-family:"IBM Plex Mono",monospace; font-size:11px; color:var(--text-3); text-align:right;}
+.a-days b{display:block; font-size:13px; color:var(--warn); font-weight:600;}
+.artist[data-od="1"] .a-days b{color:var(--crit);}
+.a-do{flex:none; border:1px solid var(--line-strong); background:var(--surface); border-radius:3px;
+  padding:4px 9px; font-size:11px; font-weight:600; letter-spacing:.03em; text-transform:uppercase;
+  font-family:"IBM Plex Mono",monospace; color:var(--text-2);}
+.a-do:hover{border-color:var(--accent); color:var(--accent); background:var(--accent-wash);}
+.artist.done .a-do{opacity:.5;}
+.queued{padding:9px 13px; background:var(--sunk); border-top:1px solid var(--line);
+  font-size:11.5px; color:var(--text-2); font-family:"IBM Plex Mono",monospace;}
+
+/* quota bar */
+.quota{display:flex; align-items:center; gap:10px; margin-bottom:14px; font-size:12.5px; flex-wrap:wrap;}
+.qbar{flex:1 1 160px; height:6px; background:var(--surface-2); border:1px solid var(--line);
+  border-radius:99px; overflow:hidden; min-width:100px;}
+.qbar i{display:block; height:100%; background:var(--accent);}
+.qbar.full i{background:var(--crit);}
+
+/* ── ladder ───────────────────────────────────────────────────────────── */
+.proj{border:1px solid var(--line); border-radius:var(--radius); background:var(--surface);
+  margin-bottom:12px; overflow:hidden;}
+.proj-head{padding:11px 14px; border-bottom:1px solid var(--line); background:var(--surface-2);}
+.proj-head h3{font-size:14.5px; font-weight:700; letter-spacing:-.015em;}
+.proj-head .dl{font-family:"IBM Plex Mono",monospace; font-size:11px; color:var(--text-2); margin-top:2px;}
+.proj-head .why{font-size:12.5px; color:var(--text-2); margin-top:5px; max-width:70ch;}
+.rung{display:flex; gap:11px; padding:7px 14px; border-top:1px solid var(--line); align-items:baseline;}
+.rung:first-of-type{border-top:0;}
+.rung.past{opacity:.42;}
+.rung.now{background:var(--accent-wash);}
+.rung-d{flex:none; width:106px; font-family:"IBM Plex Mono",monospace; font-size:11px; color:var(--text-3);}
+.rung.now .rung-d{color:var(--accent); font-weight:600;}
+.rung-t{flex:1; font-size:13px; min-width:0;}
+.rung-m{flex:none; font-family:"IBM Plex Mono",monospace; font-size:10.5px; color:var(--text-3);}
+
+/* ── plain tables / lists ─────────────────────────────────────────────── */
+.tbl-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius);}
+table{border-collapse:collapse; width:100%; font-size:13px; min-width:520px;}
+th,td{text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top;}
+th{font-family:"IBM Plex Mono",monospace; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--text-3); background:var(--surface-2); font-weight:600; white-space:nowrap;}
+tr:last-child td{border-bottom:0;}
+td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums; white-space:nowrap;}
+
+.panel{border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); padding:14px 16px;}
+.panel.flag{border-color:var(--warn); background:var(--warn-wash);}
+.panel h3{font-size:14px; font-weight:700; margin-bottom:5px; letter-spacing:-.01em;}
+.panel p{margin:0 0 8px; font-size:13px; color:var(--text-2); max-width:70ch;}
+.panel p:last-child{margin-bottom:0;}
+.panel ul{margin:6px 0 0; padding-left:18px; font-size:13px; color:var(--text-2);}
+.panel li{margin-bottom:5px;}
+.panel li:last-child{margin-bottom:0;}
+
+.foot{margin-top:44px; padding-top:16px; border-top:1px solid var(--line);
+  font-size:11.5px; color:var(--text-3); font-family:"IBM Plex Mono",monospace; line-height:1.7;}
+.hide{display:none!important;}
+.btn{border:1px solid var(--line-strong); background:var(--surface); border-radius:var(--radius);
+  padding:6px 12px; font-size:12px; font-weight:600; color:var(--text-2);}
+.btn:hover{border-color:var(--accent); color:var(--accent);}
+</style>
+
+<div class="wrap">
+
+  <header class="mast">
+    <div class="mast-id">
+      <div class="eyebrow" id="eyebrow">Day sheet</div>
+      <h1 id="headline">—</h1>
+    </div>
+    <div class="mast-meta">
+      <div class="stepper" role="group" aria-label="Change day">
+        <button id="prev" aria-label="Previous day">&larr;</button>
+        <span class="now mono" id="nowLabel">—</span>
+        <button id="next" aria-label="Next day">&rarr;</button>
+        <button id="todayBtn" class="today-btn">Today</button>
+      </div>
+      <div class="load mono" id="load"></div>
+      <div class="sources" id="sources"></div>
+    </div>
+  </header>
+
+  <div class="alerts" id="alerts"></div>
+
+  <section id="s-daily">
+    <div class="sec-head"><h2>Every day, no exceptions</h2><span class="rule"></span>
+      <span class="count mono" id="dailyCount"></span></div>
+    <div class="rows" id="daily"></div>
+  </section>
+
+  <section id="s-weekly">
+    <div class="sec-head"><h2>This week</h2><span class="rule"></span></div>
+    <div id="weekly"></div>
+  </section>
+
+  <section id="s-steps">
+    <div class="sec-head"><h2>Today's step on each project</h2><span class="rule"></span>
+      <span class="count mono" id="stepCount"></span></div>
+    <p class="sec-note">One sitting each, back-planned from the deadline. The whole ladder is further down.</p>
+    <div class="rows" id="steps"></div>
+  </section>
+
+  <section id="s-cal">
+    <div class="sec-head"><h2>Calendar</h2><span class="rule"></span>
+      <span class="count mono" id="calCount"></span></div>
+    <div id="cal"></div>
+  </section>
+
+  <section id="s-mail">
+    <div class="sec-head"><h2>Out of the inbox</h2><span class="rule"></span></div>
+    <div class="rows" id="mail"></div>
+  </section>
+
+  <section id="s-roster">
+    <div class="sec-head"><h2>Roster</h2><span class="rule"></span>
+      <span class="count mono" id="rosterCount"></span></div>
+    <div class="quota">
+      <span class="mono" id="quotaLabel"></span>
+      <span class="qbar" id="qbar"><i></i></span>
+    </div>
+    <div id="roster"></div>
+  </section>
+
+  <section id="s-socials">
+    <div class="sec-head"><h2>Producer socials</h2><span class="rule"></span>
+      <span class="count mono">not swept</span></div>
+    <div class="panel flag" id="socials"></div>
+  </section>
+
+  <section id="s-ladder">
+    <div class="sec-head"><h2>The full ladder</h2><span class="rule"></span>
+      <span class="count mono" id="ladderCount"></span></div>
+    <p class="sec-note">Where each project is going, day by day. Today's rung is highlighted.</p>
+    <div id="ladder"></div>
+  </section>
+
+  <section id="s-doc">
+    <div class="sec-head"><h2>Op-Ed word counts</h2><span class="rule"></span></div>
+    <div id="doc"></div>
+  </section>
+
+  <section id="s-fix">
+    <div class="sec-head"><h2>Fix these in the sheet</h2><span class="rule"></span>
+      <span class="count mono" id="fixCount"></span></div>
+    <p class="sec-note">Rows where the tracker contradicts itself or the other sources. Corrected by hand — nothing here was written back to your spreadsheet.</p>
+    <div class="tbl-wrap"><table id="fix"><thead><tr><th>Row</th><th>What to change</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <div class="foot" id="foot"></div>
+</div>
+
+<script>
+/* Daily Checklist — deterministic date engine.
+ *
+ * This file is the ONE source of truth. It is inlined verbatim into the
+ * published page by build.js and exercised verbatim by verify.js, so the
+ * behaviour that is tested is the behaviour that ships.
+ *
+ * Dates are handled as "YYYY-MM-DD" strings converted to an integer day
+ * number via Date.UTC. No local-timezone arithmetic anywhere, so the same
+ * input always yields the same output regardless of where it runs.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.ENGINE = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  /* ---------------------------------------------------------------- dates */
+
+  function dayNum(iso) {
+    var p = String(iso).split("-").map(Number);
+    return Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000);
+  }
+  function isoOf(n) {
+    return new Date(n * 86400000).toISOString().slice(0, 10);
+  }
+  /** 0=Sun .. 6=Sat */
+  function dow(iso) {
+    return new Date(dayNum(iso) * 86400000).getUTCDay();
+  }
+  /** Mon=0 .. Sun=6 — the producer week runs Monday to Sunday. */
+  function weekIdx(iso) {
+    return (dow(iso) + 6) % 7;
+  }
+  /** ISO date of the Monday that starts this date's week. */
+  function weekStart(iso) {
+    return isoOf(dayNum(iso) - weekIdx(iso));
+  }
+  function addDays(iso, n) {
+    return isoOf(dayNum(iso) + n);
+  }
+  function daysBetween(a, b) {
+    return dayNum(b) - dayNum(a);
+  }
+  var DOW_NAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function pretty(iso) {
+    var p = iso.split("-").map(Number);
+    return DOW_NAME[dow(iso)] + ", " + MON[p[1] - 1] + " " + p[2];
+  }
+  function shortDate(iso) {
+    var p = iso.split("-").map(Number);
+    return MON[p[1] - 1] + " " + p[2];
+  }
+
+  /* ----------------------------------------------------------------- data */
+
+  var DATA = {
+    snapshot: "2026-08-22",
+    owner: "Milan",
+    timezone: "America/New_York",
+
+    /* Appear every single day, no exceptions. */
+    nonNegotiables: [
+      { id: "math", label: "Math practice", detail: "30 minutes", mins: 30 },
+      { id: "violin", label: "Violin practice", detail: "45 minutes", mins: 45 },
+      { id: "read", label: "Read Project Hail Mary", detail: "2 chapters", mins: 30 },
+      { id: "post", label: "Post 1 short-form video", detail: "producer account — @prodbabystu", mins: 20 }
+    ],
+
+    /* One per week, due by Sunday, resets Monday. */
+    weekly: { id: "remake", label: "1 remake", detail: "due by Sunday", mins: 90 },
+
+    dmQuotaPerWeek: 20,
+    rosterFileId: "1fxrI_1KjlUqDya8xuCuNSJGMogqxkN4KcmVd34nV3zM",
+
+    /* Roster, transcribed from "Artist Roster Tracker" (sheet modified Aug 17).
+     * dmed / replied are ISO or null. repliedApprox=true means the sheet said
+     * "Yes" with no date, so the DM date is used as the anchor — flagged in
+     * the corrections list rather than silently assumed. */
+    roster: [
+      { name: "luvfredo", tier: 1, ml: 92844, ig: "luvfredo1", dmed: "2026-08-05", followUp: false, replied: null, next: "" },
+      { name: "Ketchum", tier: 1, ml: 72000, ig: "iketchumall", dmed: "2026-08-05", followUp: false, replied: "2026-08-11", next: "wait for verse", promised: true, note: "Sent beats (siinamota 155bpm), added on Discord" },
+      { name: "yiru", tier: 2, ml: 32770, ig: "yirubeen", dmed: "2026-08-05", followUp: true, replied: "2026-08-06", next: "Wait for verse", promised: true, note: "Asked to send beats; follow-up already sent" },
+      { name: "xenx", tier: 2, ml: 25034, ig: "helloxenx", dmed: "2026-08-05", followUp: false, replied: null, next: "" },
+      { name: "incendiary", tier: 2, ml: 12000, ig: "goddamnparasite", dmed: "2026-07-15", followUp: true, replied: "2026-07-27", next: "Wait for verses", promised: true, note: "Sent beats; follow-up already sent" },
+      { name: "cohjo", tier: 3, ml: 7000, ig: "cohjoo", dmed: "2026-08-05", followUp: false, replied: null, next: "" },
+      { name: "FLAE", tier: 3, ml: 1833, ig: "flae_clouds", dmed: "2026-08-05", followUp: false, replied: null, next: "" },
+      { name: "Cimmi", tier: 3, ml: 1003, ig: "iam.cimmi", dmed: "2026-08-07", followUp: false, replied: "2026-08-11", next: "wait for verse", promised: true, note: "Sent beats" },
+
+      { name: "lyn", tier: null, ml: null, ig: "discord", dmed: "2026-08-13", followUp: false, replied: "2026-08-13", repliedApprox: true, next: "Artist recording — wait for send back", promised: true },
+      { name: "traykay!", tier: null, ml: null, ig: "discord", dmed: "2026-08-15", followUp: false, replied: "2026-08-15", repliedApprox: true, next: "Said soon — wait for verse", promised: true },
+      { name: "SNappz", tier: null, ml: null, ig: "tiktok/discord", dmed: "2026-08-16", followUp: false, replied: "2026-08-16", repliedApprox: true, next: "Wait for finished track (Discord: stu_00265)", promised: true },
+
+      { name: "Mxdboi", tier: 4, ml: 612, ig: "", dmed: "2026-08-17", followUp: false, replied: "2026-08-17", repliedApprox: true, next: "Remastering — wait for verse", promised: true },
+      { name: "6ixteen", tier: 4, ml: 357, ig: "", dmed: "2026-08-17", followUp: false, replied: "2026-08-17", repliedApprox: true, next: "Wait for verse (Discord: 16sluts)", promised: true },
+
+      { name: "neek", tier: 3, ml: 9179, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "brysce", tier: 3, ml: 3543, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "Sixteenrain", tier: 3, ml: 2317, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "BE4N", tier: 3, ml: 2077, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "Zay2Ka$h", tier: 3, ml: 1636, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "kin", tier: 3, ml: 1386, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "eee!", tier: 3, ml: 1000, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "MLA(TM)", tier: 4, ml: 862, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "Krystlz", tier: 4, ml: 463, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "zayna", tier: 4, ml: 437, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "Discxver", tier: 4, ml: 205, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "loctify", tier: 4, ml: null, ig: "loctifyy", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "WeRelyonGen.", tier: 4, ml: null, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "exxsto", tier: null, ml: null, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply — joined Discord server that day", discordSignal: true },
+      { name: "3EQUAL", tier: null, ml: null, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "amir", tier: null, ml: null, ig: "everything4amir", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "ashryno", tier: null, ml: null, ig: "ashrynoo", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "kaisani", tier: null, ml: null, ig: "hikaisani", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+
+      /* No DM date in the sheet — cannot enter either bucket. Surfaced as a correction. */
+      { name: "Chaes", tier: 4, ml: 301, ig: "", dmed: null, followUp: false, replied: null, next: "run it back", noDate: true },
+      { name: "Cristal Ventura", tier: 5, ml: 82, ig: "", dmed: null, followUp: false, replied: null, next: "angels dont cry", noDate: true }
+    ],
+
+    /* Big projects, back-planned from their deadline. Only the step whose
+     * date matches lands on that day's list. */
+    projects: [
+      {
+        id: "oped",
+        name: "Op-Ed draft 3",
+        deadline: "2026-08-27",
+        deadlineLabel: "Brenna session, Thu Aug 27, 2:45pm",
+        why: "Draft 3 is already written and already on target at 1,197 words. What is left is the four revision notes you left yourself in the doc.",
+        steps: [
+          { date: "2026-08-22", text: "Act on your note “bring to beginning” — move that passage up into the opening.", mins: 30 },
+          { date: "2026-08-23", text: "Act on “not really a new take” + “nothing new being said” — rewrite both flagged passages around a sharper claim.", mins: 45 },
+          { date: "2026-08-24", text: "Act on “risks sounding like life advice from a 16 year old” — revise the how-to-help section's tone.", mins: 30 },
+          { date: "2026-08-25", text: "Read draft 3 aloud start to finish. Fix transitions. Confirm it is still under 1,200 words.", mins: 40 },
+          { date: "2026-08-26", text: "Resolve the 4 open comment threads, then email draft 3 to Brenna so she reads it before the session.", mins: 20 },
+          { date: "2026-08-27", text: "Session with Brenna, 2:45–3:45pm. Bring the list of cuts you made.", mins: 60 }
+        ]
+      },
+      {
+        id: "essay",
+        name: "Personal essay first draft",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3, 2:00pm",
+        why: "The heading exists in the shared doc but the section is empty. Dennis expects a draft branching off the op-ed material.",
+        steps: [
+          { date: "2026-08-27", text: "Pick which op-ed anecdote becomes the essay's spine. Write 3 sentences on why that one.", mins: 15 },
+          { date: "2026-08-28", text: "Write the 5-beat outline for the essay.", mins: 30 },
+          { date: "2026-08-29", text: "Draft the opening scene — about 250 words.", mins: 40 },
+          { date: "2026-08-30", text: "Draft the middle / the turn — about 250 words.", mins: 40 },
+          { date: "2026-08-31", text: "Draft the reflection and ending — about 250 words.", mins: 40 },
+          { date: "2026-09-01", text: "Read through and cut to a clean ~650 words.", mins: 30 },
+          { date: "2026-09-02", text: "Paste into “Personal Essay Draft” in the shared doc; note open questions for Dennis.", mins: 20 }
+        ]
+      },
+      {
+        id: "schoolhouse",
+        name: "Schoolhouse tutoring certification",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3",
+        why: "Eligible to tutor Algebra 1 and Geometry. Needs LEADS training plus both course challenges.",
+        steps: [
+          { date: "2026-08-23", text: "Log into Schoolhouse and start LEADS training, module 1.", mins: 30 },
+          { date: "2026-08-25", text: "Finish the remaining LEADS training modules.", mins: 40 },
+          { date: "2026-08-28", text: "Sit the Algebra 1 course challenge.", mins: 45 },
+          { date: "2026-08-30", text: "Sit the Geometry course challenge.", mins: 45 },
+          { date: "2026-09-01", text: "Buffer — retake whichever challenge you did not pass, otherwise mark this done.", mins: 30 }
+        ]
+      },
+      {
+        id: "psat",
+        name: "PSAT benchmark",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3",
+        why: "Dennis pairs you with a tutor once benchmark results are in. ScoreSmart login arrived from Rachel on Aug 20.",
+        steps: [
+          { date: "2026-08-24", text: "Email school administration to confirm your October PSAT date.", mins: 10 },
+          { date: "2026-08-26", text: "Log into ScoreSmart, confirm the account works, and block Saturday morning for the test.", mins: 15 },
+          { date: "2026-08-29", text: "Sit the full benchmark practice PSAT in one uninterrupted block.", mins: 165 },
+          { date: "2026-08-30", text: "Send the score report to Dennis and Rachel.", mins: 10 }
+        ]
+      },
+      {
+        id: "library",
+        name: "Muhlenberg Library fireside chat",
+        deadline: "2026-09-03",
+        deadlineLabel: "Report progress to Dennis, Thu Sep 3",
+        why: "Muhlenberg has a 4–6 month application runway, so the outreach has to start now to be worth anything.",
+        steps: [
+          { date: "2026-08-25", text: "Find the Muhlenberg Library programming contact and their proposal requirements.", mins: 25 },
+          { date: "2026-08-27", text: "Draft the fireside-chat pitch email — format, timing, your mom as the Stanford nutrition expert.", mins: 30 },
+          { date: "2026-08-28", text: "Send the pitch email.", mins: 10 }
+        ]
+      },
+      {
+        id: "childrensbook",
+        name: "Children's book presentation outline",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3",
+        why: "The second library project, at a different venue, so it can run on a faster turnaround than Muhlenberg.",
+        steps: [
+          { date: "2026-08-31", text: "Pick the concept and the target age group. Five bullets, no more.", mins: 25 },
+          { date: "2026-09-01", text: "Draft the presentation outline.", mins: 35 },
+          { date: "2026-09-02", text: "Tighten it and send to Dennis with your venue questions.", mins: 20 }
+        ]
+      },
+      {
+        id: "dialogues",
+        name: "Schoolhouse Dialogues #3",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3",
+        why: "Two done (DEI, foreign intervention). Three is the portfolio minimum; Dennis suggested aiming for five.",
+        steps: [
+          { date: "2026-08-22", text: "Reply to Dennis's Aug 11 “Dialogues Program” email — it has been sitting 11 days.", mins: 10 },
+          { date: "2026-08-26", text: "Book dialogue #3 at schoolhouse.world/dialogues.", mins: 10 },
+          { date: "2026-09-02", text: "Complete dialogue #3.", mins: 60 }
+        ]
+      }
+    ],
+
+    /* Calendar snapshot. rsvp:"needsAction" means an unanswered invite. */
+    calendar: [
+      { date: "2026-08-22", time: "9:30–11:00am", title: "Judo basics", rsvp: null },
+      { date: "2026-08-23", time: "8:00pm", title: "LAIVY — Mercury Lounge", rsvp: null, conflict: "ticketSold" },
+      { date: "2026-08-24", time: "7:00–8:00am", title: "Judo", rsvp: null },
+      { date: "2026-08-26", time: "7:00–8:00am", title: "Judo", rsvp: null },
+      { date: "2026-08-27", time: "2:45–3:45pm", title: "Milan — Op-Ed (Brenna Feeney)", rsvp: "needsAction" },
+      { date: "2026-08-28", time: "7:00pm", title: "slayr — Half Blood Tour, Irving Plaza", rsvp: null },
+      { date: "2026-08-29", time: "9:30–11:00am", title: "Judo basics", rsvp: null },
+      { date: "2026-08-31", time: "7:00–8:00am", title: "Judo", rsvp: null },
+      { date: "2026-09-02", time: "7:00–8:00am", title: "Judo", rsvp: null },
+      { date: "2026-09-03", time: "2:00–3:00pm", title: "Milan | Dennis | HA Session", rsvp: "needsAction" },
+      { date: "2026-09-03", time: "10:00pm", title: "slayr — Half Blood Tour, Irving Plaza", rsvp: null },
+      { date: "2026-09-05", time: "9:30–11:00am", title: "Judo basics", rsvp: null }
+    ],
+
+    /* Action items pulled out of message bodies, not just subject lines. */
+    mail: [
+      { id: "tm-seller", from: "Ticketmaster", date: "2026-08-22", text: "Seller information still needed before your LAIVY ticket payout is released.", urgent: true },
+      { id: "dialogues-reply", from: "Dennis Oussenko", date: "2026-08-11", text: "“Let me know what you think” on the Dialogues program — still unanswered.", owed: true },
+      { id: "scoresmart", from: "Rachel Potts", date: "2026-08-20", text: "ScoreSmart account is live; login is in her Aug 20 email.", urgent: false }
+    ],
+
+    /* Read out of the shared Google Doc "Milan - Op-Ed" (modified Aug 21). */
+    doc: {
+      title: "Milan - Op-Ed",
+      fileId: "1apXn2ledIKVEvbV9AdOsC6jPmr-GsYLt1v2aS7Oyun8",
+      drafts: [
+        { name: "Draft 1", words: 4042 },
+        { name: "Draft 2", words: 1838 },
+        { name: "Op-Ed Draft (sectioned working copy)", words: 686 },
+        { name: "Draft 3", words: 1197, target: 1200, onTarget: true },
+        { name: "Personal Essay Draft", words: 0, empty: true }
+      ],
+      openNotes: [
+        "bring to beginning",
+        "risks sounding like life advice from a 16 year old",
+        "nothing new being said",
+        "not really a new take"
+      ]
+    },
+
+    /* Producer socials. No connector exists for any of these. */
+    socials: {
+      handle: "prodbabystu",
+      profile: "Producer Browser",
+      platforms: ["Instagram", "Discord", "TikTok", "SoundCloud"]
+    },
+
+    /* Sheet rows that do not match what the doc/mail/calendar say, or that
+     * are internally malformed. */
+    sheetCorrections: [
+      { row: "incendiary", change: "“Follow-up Sent?” says No, but “sent follow up” is sitting in an unnamed column further right. Set Follow-up Sent? = Yes (Jul 27) and clear the stray cell." },
+      { row: "yiru", change: "Same misalignment: Follow-up Sent? = “no” while “follow up sent” sits in a stray column. Set Follow-up Sent? = Yes and clear the stray cell." },
+      { row: "Chaes", change: "“discord connection” is in the Date DMed column, so this row has no usable date and can never trigger a follow-up. Move it to Sound/Notes and put a real date in Date DMed." },
+      { row: "Cristal Ventura", change: "Same as Chaes — “discord connection” is in Date DMed. Move it and add a real date." },
+      { row: "lyn, traykay!, SNappz, Mxdboi, 6ixteen", change: "Replied? = “Yes” with no date, so the nudge clock has to be anchored to the DM date instead. Put the actual reply date in Replied?." },
+      { row: "Krystlz → kaisani (Aug 17 cohort)", change: "Tier and Monthly Listeners are shifted one column left on several of these rows. Re-align before the numbers are trusted." },
+      { row: "exxsto", change: "Marked “Wait for reply”, but the note says they joined your Discord that same day. That is a live signal the sheet is not reflecting — check Discord and update Replied?." }
+    ]
+  };
+
+  /* --------------------------------------------------------------- engine */
+
+  var FOLLOW_UP_DAYS = 7;
+  var MAX_ROSTER_ACTIONS_PER_DAY = 8; // keep the day finishable in one sitting
+
+  /* Actions you have logged on the page. Recorded permanently (not per-day),
+   * because that is what makes a name leave the list:
+   *   followUpSent[name] = ISO  — bucket 1 satisfied, stop asking.
+   *   nudged[name]       = ISO  — bucket 2 clock restarts from that date.
+   * Without this the buckets never drain and the page becomes wallpaper. */
+  function normOverrides(ov) {
+    ov = ov || {};
+    return { followUpSent: ov.followUpSent || {}, nudged: ov.nudged || {} };
+  }
+
+  /** Bucket 1 — DMed 7+ days ago, no reply, no follow-up sent yet. */
+  function bucketOne(today, ov) {
+    ov = normOverrides(ov);
+    return DATA.roster
+      .filter(function (a) {
+        if (!a.dmed || a.replied || a.followUp) return false;
+        if (ov.followUpSent[a.name]) return false; // you already sent it
+        return daysBetween(a.dmed, today) >= FOLLOW_UP_DAYS;
+      })
+      .map(function (a) {
+        return { artist: a, days: daysBetween(a.dmed, today), kind: "follow-up", since: a.dmed };
+      });
+  }
+
+  /** Bucket 2 — they replied and promised something, then went quiet 7+ days.
+   * A logged nudge restarts the clock rather than removing them: they still
+   * owe you a verse, you just should not chase again for another week. */
+  function bucketTwo(today, ov) {
+    ov = normOverrides(ov);
+    return DATA.roster
+      .filter(function (a) { return a.replied && a.promised; })
+      .map(function (a) {
+        var last = ov.nudged[a.name] && dayNum(ov.nudged[a.name]) > dayNum(a.replied)
+          ? ov.nudged[a.name] : a.replied;
+        return { artist: a, days: daysBetween(last, today), kind: "nudge", since: last,
+                 nudgedBefore: !!ov.nudged[a.name] };
+      })
+      .filter(function (x) { return x.days >= FOLLOW_UP_DAYS; });
+  }
+
+  /** Tier first, then reach, then how overdue. */
+  function rankRoster(list) {
+    return list.slice().sort(function (x, y) {
+      var tx = x.artist.tier == null ? 99 : x.artist.tier;
+      var ty = y.artist.tier == null ? 99 : y.artist.tier;
+      if (tx !== ty) return tx - ty;
+      var mx = x.artist.ml || 0, my = y.artist.ml || 0;
+      if (mx !== my) return my - mx;
+      return y.days - x.days;
+    });
+  }
+
+  /** New DMs sent inside the Mon–Sun week containing `today`. */
+  function dmsThisWeek(today) {
+    var ws = weekStart(today), we = addDays(ws, 6);
+    return DATA.roster.filter(function (a) {
+      return a.dmed && dayNum(a.dmed) >= dayNum(ws) && dayNum(a.dmed) <= dayNum(we);
+    }).length;
+  }
+
+  function weeklyRemake(today) {
+    var idx = weekIdx(today);            // Mon=0 .. Sun=6
+    var daysLeft = 6 - idx;              // 0 on Sunday
+    var status = daysLeft === 0 ? "due-today" : daysLeft <= 2 ? "tight" : "on-track";
+    return {
+      id: DATA.weekly.id,
+      label: DATA.weekly.label,
+      detail: DATA.weekly.detail,
+      mins: DATA.weekly.mins,
+      weekOf: weekStart(today),
+      dueDate: addDays(weekStart(today), 6),
+      daysLeft: daysLeft,
+      status: status,
+      note: daysLeft === 0
+        ? "Due today. This is the last day of the week."
+        : daysLeft === 1
+          ? "Due tomorrow."
+          : daysLeft + " days left this week."
+    };
+  }
+
+  function projectStepsFor(today) {
+    var out = [];
+    DATA.projects.forEach(function (p) {
+      p.steps.forEach(function (s) {
+        if (s.date === today) {
+          out.push({
+            projectId: p.id,
+            project: p.name,
+            deadline: p.deadline,
+            deadlineLabel: p.deadlineLabel,
+            text: s.text,
+            mins: s.mins,
+            daysToDeadline: daysBetween(today, p.deadline),
+            stepIndex: p.steps.indexOf(s) + 1,
+            stepCount: p.steps.length
+          });
+        }
+      });
+    });
+    return out;
+  }
+
+  function eventsFor(today, spanDays) {
+    var end = addDays(today, spanDays == null ? 7 : spanDays);
+    return DATA.calendar.filter(function (e) {
+      return dayNum(e.date) >= dayNum(today) && dayNum(e.date) <= dayNum(end);
+    });
+  }
+
+  function warningsFor(today, opts) {
+    opts = opts || {};
+    var w = [];
+
+    /* 1. Snapshot age — the page cannot re-read your socials on its own. */
+    var age = daysBetween(DATA.snapshot, today);
+    if (!opts.live && age > 0) {
+      w.push({
+        id: "snapshot-age",
+        level: age >= 3 ? "high" : "medium",
+        title: "Working from a " + age + "-day-old sweep",
+        body: "Gmail, Calendar and the roster sheet were last read on " + shortDate(DATA.snapshot) +
+          ". Connect the live sources or re-run the sweep before trusting the roster buckets."
+      });
+    }
+
+    /* 2. Unanswered invites, escalating as the event approaches. */
+    DATA.calendar.forEach(function (e) {
+      if (e.rsvp !== "needsAction") return;
+      var d = daysBetween(today, e.date);
+      if (d < 0) return;
+      w.push({
+        id: "rsvp-" + e.date + "-" + e.title,
+        level: d <= 2 ? "high" : "medium",
+        title: "Unanswered invite: " + e.title,
+        body: shortDate(e.date) + " at " + e.time + " — your RSVP is still “needs action”" +
+          (d === 0 ? ", and it is today." : d === 1 ? ", and it is tomorrow." : ", " + d + " days out.")
+      });
+    });
+
+    /* 3. Calendar disagrees with mail. */
+    DATA.calendar.forEach(function (e) {
+      if (e.conflict !== "ticketSold" ) return;
+      if (daysBetween(today, e.date) < 0) return;
+      w.push({
+        id: "conflict-" + e.date,
+        level: "medium",
+        title: "Calendar says you are going to " + e.title,
+        body: "Ticketmaster emailed on Aug 21 that your listing for this show sold. The calendar entry is stale — delete it or you will keep planning around a show you sold your seat to."
+      });
+    });
+
+    /* 4. The doc disagrees with Dennis's recap. */
+    if (opts.docOnTarget !== false) {
+      w.push({
+        id: "doc-vs-recap",
+        level: "low",
+        title: "One of Dennis's action items is already done",
+        body: "The 8/20 recap asks you to cut draft two to ~1,200 words as a new draft three. Draft 3 is already in the doc at 1,197 words. Tell him rather than redoing it."
+      });
+    }
+
+    /* 5. DM quota. */
+    var used = dmsThisWeek(today), quota = DATA.dmQuotaPerWeek;
+    if (used >= quota) {
+      w.push({
+        id: "quota",
+        level: "medium",
+        title: "New-DM quota is spent for this week",
+        body: used + " of " + quota + " new DMs already went out in the week of " + shortDate(weekStart(today)) +
+          ". Follow-ups and nudges to people you already contacted are not new DMs — those still go out."
+      });
+    }
+
+    /* 6. Roster spike. */
+    var total = bucketOne(today, opts.overrides).length + bucketTwo(today, opts.overrides).length;
+    if (total >= 10) {
+      w.push({
+        id: "roster-spike",
+        level: "medium",
+        title: total + " roster actions land today",
+        body: "That is more than one sitting. The list shows the top " + MAX_ROSTER_ACTIONS_PER_DAY +
+          " by tier and reach; the rest are queued below and roll to tomorrow."
+      });
+    }
+
+    /* 7. The sheet-lags-reality warning the roster rules call for. */
+    var waiting = DATA.roster.filter(function (a) {
+      return /wait for reply/i.test(a.next || "");
+    }).length;
+    if (waiting > 0) {
+      w.push({
+        id: "sheet-lag",
+        level: opts.live ? "low" : "medium",
+        title: waiting + " rows say “Wait for reply” and cannot be verified",
+        body: "Those are exactly the rows that go stale. Confirming them means reading Instagram, Discord, TikTok and SoundCloud as @" +
+          DATA.socials.handle + " in the “" + DATA.socials.profile + "” Chrome profile — no connector can reach those."
+      });
+    }
+
+    /* 8. Weekly remake escalation. */
+    var wk = weeklyRemake(today);
+    if (wk.status !== "on-track") {
+      w.push({
+        id: "remake",
+        level: wk.status === "due-today" ? "high" : "medium",
+        title: wk.status === "due-today" ? "The weekly remake is due today" : "Weekly remake: " + wk.daysLeft + " day(s) left",
+        body: "It resets Monday whether or not it is finished. Week of " + shortDate(wk.weekOf) + "."
+      });
+    }
+
+    var order = { high: 0, medium: 1, low: 2 };
+    return w.sort(function (a, b) { return order[a.level] - order[b.level]; });
+  }
+
+  /** The whole day, computed from `today` alone. */
+  function buildDay(today, opts) {
+    opts = opts || {};
+    var b1 = rankRoster(bucketOne(today, opts.overrides));
+    var b2 = rankRoster(bucketTwo(today, opts.overrides));
+    var all = rankRoster(b1.concat(b2));
+    var shown = all.slice(0, MAX_ROSTER_ACTIONS_PER_DAY);
+    var queued = all.slice(MAX_ROSTER_ACTIONS_PER_DAY);
+
+    var steps = projectStepsFor(today);
+    var wk = weeklyRemake(today);
+
+    var mins = 0;
+    DATA.nonNegotiables.forEach(function (n) { mins += n.mins; });
+    steps.forEach(function (s) { mins += s.mins; });
+    mins += shown.length * 4;
+    if (wk.status !== "on-track") mins += wk.mins;
+
+    return {
+      date: today,
+      pretty: pretty(today),
+      dow: dow(today),
+      isMonday: dow(today) === 1,
+      nonNegotiables: DATA.nonNegotiables.slice(),
+      weekly: wk,
+      steps: steps,
+      roster: { bucketOne: b1, bucketTwo: b2, shown: shown, queued: queued, total: all.length },
+      events: DATA.calendar.filter(function (e) { return e.date === today; }),
+      week: eventsFor(today, 7),
+      mail: DATA.mail.slice(),
+      warnings: warningsFor(today, opts),
+      dmsThisWeek: dmsThisWeek(today),
+      dmQuota: DATA.dmQuotaPerWeek,
+      estimatedMinutes: mins
+    };
+  }
+
+  /** Every remaining step of every project, for the ladder view. */
+  function ladder(fromDate) {
+    return DATA.projects.map(function (p) {
+      return {
+        id: p.id,
+        name: p.name,
+        deadline: p.deadline,
+        deadlineLabel: p.deadlineLabel,
+        why: p.why,
+        steps: p.steps.map(function (s, i) {
+          return {
+            date: s.date,
+            pretty: pretty(s.date),
+            text: s.text,
+            mins: s.mins,
+            n: i + 1,
+            past: fromDate ? dayNum(s.date) < dayNum(fromDate) : false,
+            today: fromDate ? s.date === fromDate : false
+          };
+        })
+      };
+    });
+  }
+
+  return {
+    DATA: DATA,
+    buildDay: buildDay,
+    ladder: ladder,
+    bucketOne: bucketOne,
+    bucketTwo: bucketTwo,
+    weeklyRemake: weeklyRemake,
+    dmsThisWeek: dmsThisWeek,
+    projectStepsFor: projectStepsFor,
+    warningsFor: warningsFor,
+    util: { dayNum: dayNum, isoOf: isoOf, dow: dow, weekStart: weekStart, addDays: addDays, daysBetween: daysBetween, pretty: pretty, shortDate: shortDate },
+    MAX_ROSTER_ACTIONS_PER_DAY: MAX_ROSTER_ACTIONS_PER_DAY,
+    FOLLOW_UP_DAYS: FOLLOW_UP_DAYS
+  };
+});
+
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var E = window.ENGINE;
+  var U = E.util;
+
+  /* ---------------------------------------------------------- local state */
+  var LS = "milan-daysheet-v1";
+  var store = { checks:{}, followUpSent:{}, nudged:{} };
+  try{
+    var raw = localStorage.getItem(LS);
+    if(raw){ var p = JSON.parse(raw);
+      store.checks = p.checks||{}; store.followUpSent = p.followUpSent||{}; store.nudged = p.nudged||{}; }
+  }catch(e){ /* private window or blocked storage — run without persistence */ }
+  function save(){ try{ localStorage.setItem(LS, JSON.stringify(store)); }catch(e){} }
+
+  function localToday(){
+    var d = new Date();
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+  }
+  var viewDate = localToday();
+
+  /* live data merged over the snapshot; null until a source answers */
+  var live = { calendar:null, roster:null, mailUnread:null, doc:null };
+  var srcState = { "Google Calendar":"off", "Google Drive":"off", "Gmail":"off" };
+  var srcNote  = {};
+
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function el(id){ return document.getElementById(id); }
+  var TICK = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.3 4.6 9 10 3"/></svg>';
+
+  /* ------------------------------------------------------------- rendering */
+  function render(){
+    var opts = { live: !!(live.calendar||live.roster), overrides:{ followUpSent:store.followUpSent, nudged:store.nudged } };
+    var day = E.buildDay(viewDate, opts);
+    var isToday = viewDate === localToday();
+
+    /* masthead */
+    var parts = day.pretty.split(", ");
+    el("headline").innerHTML = '<span class="dow">'+esc(parts[0])+'</span>, '+esc(parts[1]);
+    el("eyebrow").textContent = isToday ? "Day sheet — today" : "Day sheet — preview";
+    el("nowLabel").textContent = viewDate;
+    var hrs = (day.estimatedMinutes/60);
+    el("load").innerHTML = 'est. <b>'+hrs.toFixed(1)+'h</b> of work queued';
+    renderSources();
+
+    /* Alerts. Everything that fires is kept, but only the first few stay open —
+     * a wall of flags pushes the actual list below the fold, which defeats
+     * the point of opening the page. */
+    var al = el("alerts");
+    function alertHTML(w){
+      return '<div class="alert" data-l="'+w.level+'"><span class="sev"></span><div>'+
+        '<div class="alert-t">'+esc(w.title)+'</div><div class="alert-b">'+esc(w.body)+'</div></div></div>';
+    }
+    var OPEN = 3;
+    var hi = day.warnings.filter(function(w){ return w.level==="high"; });
+    var shownW = day.warnings.slice(0, Math.max(OPEN, hi.length));
+    var restW  = day.warnings.slice(shownW.length);
+    al.innerHTML = shownW.map(alertHTML).join("") +
+      (restW.length
+        ? '<details class="alert-more"><summary>'+restW.length+' more flag'+(restW.length>1?'s':'')+
+          ' &nbsp;<span>'+esc(restW.map(function(w){ return w.title; }).join(" · "))+'</span></summary>'+
+          restW.map(alertHTML).join("")+'</details>'
+        : "");
+    al.classList.toggle("hide", day.warnings.length===0);
+
+    /* daily non-negotiables */
+    var dn = 0;
+    el("daily").innerHTML = day.nonNegotiables.map(function(n){
+      var k = viewDate+"|nn|"+n.id, done = !!store.checks[k]; if(done) dn++;
+      return rowHTML(k, done, n.label, n.detail, n.mins+"m");
+    }).join("");
+    el("dailyCount").textContent = dn+"/"+day.nonNegotiables.length+" done";
+
+    /* weekly remake */
+    var w = day.weekly;
+    var cls = w.status==="due-today" ? "due" : w.status==="tight" ? "tight" : "";
+    var wk = "", names=["M","T","W","T","F","S","S"];
+    for(var i=0;i<7;i++){
+      var d = U.addDays(w.weekOf, i), c = [];
+      if(d < viewDate) c.push("past");
+      if(d === viewDate) c.push("now");
+      if(i===6 && d!==viewDate) c.push("due");
+      wk += '<i class="'+c.join(" ")+'">'+names[i]+'</i>';
+    }
+    var wkKey = "week|"+w.weekOf+"|remake", wkDone = !!store.checks[wkKey];
+    el("weekly").innerHTML =
+      '<div class="remake '+(wkDone?"":cls)+'">'+
+        '<button class="tick'+(wkDone?" on":"")+'" data-k="'+esc(wkKey)+'" aria-pressed="'+wkDone+'" '+
+          'style="'+(wkDone?"background:var(--accent);border-color:var(--accent)":"")+'" aria-label="Mark remake done">'+
+          '<span style="opacity:'+(wkDone?1:0)+';display:grid;color:var(--surface)">'+TICK+'</span></button>'+
+        '<div class="remake-main"'+(wkDone?' style="opacity:.45;text-decoration:line-through"':'')+'>'+
+          '<div class="remake-t">'+esc(w.label)+'</div>'+
+          '<div class="remake-s">'+esc(wkDone ? "Done for the week of "+U.shortDate(w.weekOf)+"." : w.note)+
+          ' Resets Monday.</div></div>'+
+        '<div class="week" title="Week of '+esc(w.weekOf)+'">'+wk+'</div>'+
+        '<span class="chip '+(w.status==="due-today"?"crit":w.status==="tight"?"warn":"acc")+'">'+
+          (wkDone?"done":w.status==="due-today"?"due today":w.daysLeft+"d left")+'</span>'+
+      '</div>';
+
+    /* today's project steps */
+    var sc = 0;
+    el("steps").innerHTML = day.steps.length ? day.steps.map(function(s){
+      var k = viewDate+"|st|"+s.projectId, done = !!store.checks[k]; if(done) sc++;
+      var urg = s.daysToDeadline<=1 ? "crit" : s.daysToDeadline<=3 ? "warn" : "";
+      return '<div class="step'+(done?" done":"")+'">'+
+        '<button class="tick" data-k="'+esc(k)+'" aria-pressed="'+done+'" aria-label="Mark step done">'+TICK+'</button>'+
+        '<div class="step-main"><div class="step-proj">'+esc(s.project)+'</div>'+
+        '<div class="step-t">'+esc(s.text)+'</div>'+
+        '<div class="step-meta">step '+s.stepIndex+' of '+s.stepCount+' &nbsp;·&nbsp; '+esc(s.deadlineLabel)+'</div></div>'+
+        '<div class="row-side"><span class="chip '+urg+'">'+s.daysToDeadline+'d</span>'+
+        '<span class="mins">'+s.mins+'m</span></div></div>';
+    }).join("") : '<div class="row"><div class="row-main"><div class="row-d">No project step scheduled. The ladder resumes tomorrow.</div></div></div>';
+    el("stepCount").textContent = day.steps.length ? sc+"/"+day.steps.length+" done" : "clear";
+
+    /* calendar */
+    var evs = (live.calendar || E.DATA.calendar);
+    var todays = evs.filter(function(e){ return e.date===viewDate; });
+    var soon = evs.filter(function(e){
+      return U.dayNum(e.date)>U.dayNum(viewDate) && U.daysBetween(viewDate,e.date)<=7; });
+    var calHTML = "";
+    if(todays.length){
+      calHTML += '<div class="rows" style="margin-bottom:12px">'+todays.map(function(e){
+        return '<div class="row"><div class="row-main"><div class="row-t">'+esc(e.title)+'</div>'+
+          '<div class="row-d">'+esc(e.time)+(e.rsvp==="needsAction"?' &nbsp;·&nbsp; <b style="color:var(--crit)">RSVP still needed</b>':'')+'</div></div>'+
+          '<div class="row-side"><span class="chip acc">today</span></div></div>';
+      }).join("")+'</div>';
+    } else {
+      calHTML += '<div class="rows" style="margin-bottom:12px"><div class="row"><div class="row-main">'+
+        '<div class="row-d">Nothing scheduled today.</div></div></div></div>';
+    }
+    if(soon.length){
+      calHTML += '<div class="tbl-wrap"><table><thead><tr><th>Next 7 days</th><th>Time</th><th>RSVP</th></tr></thead><tbody>'+
+        soon.map(function(e){
+          var d = U.daysBetween(viewDate,e.date);
+          return '<tr><td>'+esc(e.title)+'<br><span class="mono" style="font-size:11px;color:var(--text-3)">'+
+            esc(U.pretty(e.date))+' · in '+d+'d</span></td><td class="num">'+esc(e.time)+'</td>'+
+            '<td>'+(e.rsvp==="needsAction"?'<span class="chip crit">needs answer</span>':'<span class="chip good">ok</span>')+'</td></tr>';
+        }).join("")+'</tbody></table></div>';
+    }
+    el("cal").innerHTML = calHTML;
+    el("calCount").textContent = todays.length+" today · "+soon.length+" coming";
+
+    /* mail actions */
+    el("mail").innerHTML = day.mail.map(function(m){
+      var k = "mail|"+m.id, done = !!store.checks[k];
+      var chip = m.urgent ? '<span class="chip crit">action</span>'
+               : m.owed  ? '<span class="chip warn">you owe a reply</span>'
+                         : '<span class="chip">info</span>';
+      return '<div class="row'+(done?" done":"")+'">'+
+        '<button class="tick" data-k="'+esc(k)+'" aria-pressed="'+done+'" aria-label="Mark handled">'+TICK+'</button>'+
+        '<div class="row-main"><div class="row-t">'+esc(m.from)+'</div>'+
+        '<div class="row-d">'+esc(m.text)+'</div></div>'+
+        '<div class="row-side">'+chip+'<span class="mins">'+esc(U.shortDate(m.date))+'</span></div></div>';
+    }).join("");
+
+    /* roster */
+    renderRoster(day);
+
+    /* socials */
+    var S = E.DATA.socials;
+    el("socials").innerHTML =
+      '<h3>Not checked — and this page cannot check them</h3>'+
+      '<p>Instagram, Discord, TikTok and SoundCloud have no connector. Reading them means driving a real browser '+
+      'signed in as <b>@'+esc(S.handle)+'</b> in your <b>'+esc(S.profile)+'</b> Chrome profile. Your default Chrome is the '+
+      'personal account and has none of the artist DMs in it, so a sweep from the wrong profile would look empty and be wrong.</p>'+
+      '<p><b>Do this by hand before you trust the roster below:</b></p>'+
+      '<ul>'+S.platforms.map(function(p){
+        return '<li>Open <b>'+esc(p)+'</b> in Producer Browser and check for replies since your last DM.</li>'; }).join("")+
+      '<li>Anything you find that the sheet does not show — trust the app, and correct the sheet.</li></ul>';
+
+    /* ladder */
+    var lad = E.ladder(viewDate);
+    el("ladder").innerHTML = lad.map(function(p){
+      return '<div class="proj"><div class="proj-head"><h3>'+esc(p.name)+'</h3>'+
+        '<div class="dl">due '+esc(U.shortDate(p.deadline))+' — '+esc(p.deadlineLabel)+'</div>'+
+        '<div class="why">'+esc(p.why)+'</div></div>'+
+        p.steps.map(function(s){
+          return '<div class="rung'+(s.today?" now":s.past?" past":"")+'">'+
+            '<span class="rung-d">'+esc(s.pretty)+'</span>'+
+            '<span class="rung-t">'+esc(s.text)+'</span>'+
+            '<span class="rung-m">'+s.mins+'m</span></div>';
+        }).join("")+'</div>';
+    }).join("");
+    el("ladderCount").textContent = lad.length+" projects";
+
+    /* op-ed doc */
+    var D = live.doc || E.DATA.doc;
+    el("doc").innerHTML =
+      '<div class="tbl-wrap"><table><thead><tr><th>Section</th><th>Words</th><th>Status</th></tr></thead><tbody>'+
+      D.drafts.map(function(d){
+        var st = d.empty ? '<span class="chip crit">empty</span>'
+               : d.onTarget ? '<span class="chip good">on target (~'+d.target+')</span>'
+               : '<span class="chip">—</span>';
+        return '<tr><td>'+esc(d.name)+'</td><td class="num">'+d.words.toLocaleString()+'</td><td>'+st+'</td></tr>';
+      }).join("")+'</tbody></table></div>'+
+      '<div class="panel" style="margin-top:12px"><h3>'+D.openNotes.length+' open notes you left in the doc</h3>'+
+      '<ul>'+D.openNotes.map(function(n){ return '<li>“'+esc(n)+'”</li>'; }).join("")+'</ul>'+
+      '<p style="margin-top:9px">These drive the op-ed steps above. '+
+      '<button class="btn" id="recheckDoc" type="button">Re-count from the live doc</button></p></div>';
+    var rb = el("recheckDoc"); if(rb) rb.addEventListener("click", recheckDoc);
+
+    /* sheet corrections */
+    el("fix").querySelector("tbody").innerHTML = E.DATA.sheetCorrections.map(function(c){
+      return '<tr><td><b>'+esc(c.row)+'</b></td><td>'+esc(c.change)+'</td></tr>'; }).join("");
+    el("fixCount").textContent = E.DATA.sheetCorrections.length+" rows";
+
+    /* footer */
+    el("foot").innerHTML =
+      'Rebuilt for '+esc(viewDate)+' every time this page opens. Snapshot taken '+esc(E.DATA.snapshot)+
+      '. Follow-up rule: '+E.FOLLOW_UP_DAYS+' days. Daily roster cap: '+E.MAX_ROSTER_ACTIONS_PER_DAY+'.<br>'+
+      'Ticks and logged follow-ups are stored in this browser only.';
+
+    bindTicks();
+  }
+
+  function rowHTML(key, done, title, detail, side){
+    return '<div class="row'+(done?" done":"")+'">'+
+      '<button class="tick" data-k="'+esc(key)+'" aria-pressed="'+done+'" aria-label="Mark done">'+TICK+'</button>'+
+      '<div class="row-main"><div class="row-t">'+esc(title)+'</div>'+
+      (detail?'<div class="row-d">'+esc(detail)+'</div>':'')+'</div>'+
+      (side?'<div class="row-side"><span class="mins">'+esc(side)+'</span></div>':'')+'</div>';
+  }
+
+  function renderRoster(day){
+    var r = day.roster;
+    var q = day.dmsThisWeek, quota = day.dmQuota;
+    el("quotaLabel").innerHTML = 'New DMs this week <b>'+q+'/'+quota+'</b>'+
+      (q>=quota?' — spent. Follow-ups and nudges below are not new DMs.':'');
+    var bar = el("qbar");
+    bar.classList.toggle("full", q>=quota);
+    bar.firstElementChild.style.width = Math.min(100, (q/quota)*100)+"%";
+
+    var shownNames = {}; r.shown.forEach(function(x){ shownNames[x.artist.name]=1; });
+    function list(items, kind){
+      return items.filter(function(x){ return shownNames[x.artist.name]; }).map(function(x){
+        var a = x.artist, k = "roster|"+kind+"|"+a.name;
+        var done = kind==="follow-up" ? !!store.followUpSent[a.name] : (store.nudged[a.name]===viewDate);
+        var od = x.days>=14 ? "1" : "0";
+        var note = a.note || a.next || (a.ig?"@"+a.ig:"");
+        return '<div class="artist'+(done?" done":"")+'" data-od="'+od+'">'+
+          '<span class="tier" data-t="'+(a.tier||"")+'">'+(a.tier||"–")+'</span>'+
+          '<div class="a-body"><div class="a-name">'+esc(a.name)+
+            (a.ml?' <span class="mono" style="font-size:10.5px;color:var(--text-3);font-weight:400">'+a.ml.toLocaleString()+' mo.</span>':'')+
+            (a.discordSignal?' <span class="chip warn">discord signal</span>':'')+'</div>'+
+          '<div class="a-note">'+esc(note)+'</div></div>'+
+          '<div class="a-days"><b>'+x.days+'d</b>silent</div>'+
+          '<button class="a-do" data-r="'+esc(a.name)+'" data-kind="'+kind+'">'+
+            (done ? "logged" : kind==="follow-up" ? "sent" : "nudged")+'</button></div>';
+      }).join("");
+    }
+    var b1 = list(r.bucketOne,"follow-up"), b2 = list(r.bucketTwo,"nudge");
+    var qn = r.queued.length;
+    var html = "";
+    html += '<div class="bucket"><div class="bucket-head"><h3>1 &nbsp;Send the follow-up</h3>'+
+      '<span class="why">DMed 7+ days ago · no reply · no follow-up sent yet</span></div>'+
+      (b1 || '<div class="artist"><div class="a-body"><div class="a-note">Nobody is waiting on a first follow-up.</div></div></div>')+'</div>';
+    html += '<div class="bucket"><div class="bucket-head"><h3>2 &nbsp;Nudge</h3>'+
+      '<span class="why">They replied and promised a verse or track · 7+ days of silence since</span></div>'+
+      (b2 || '<div class="artist"><div class="a-body"><div class="a-note">Nobody has gone quiet on a promise.</div></div></div>')+
+      (qn ? '<div class="queued">'+qn+' more due but held back to keep today finishable: '+
+        esc(r.queued.slice(0,10).map(function(x){return x.artist.name;}).join(", "))+
+        (qn>10?" +"+(qn-10)+" more":"")+'. They roll to tomorrow.</div>' : '')+'</div>';
+    el("roster").innerHTML = html;
+    el("rosterCount").textContent = r.total+" due · showing "+r.shown.length;
+
+    Array.prototype.forEach.call(el("roster").querySelectorAll(".a-do"), function(b){
+      b.addEventListener("click", function(){
+        var n = b.getAttribute("data-r"), kind = b.getAttribute("data-kind");
+        if(kind==="follow-up"){
+          if(store.followUpSent[n]) delete store.followUpSent[n]; else store.followUpSent[n] = viewDate;
+        } else {
+          if(store.nudged[n]===viewDate) delete store.nudged[n]; else store.nudged[n] = viewDate;
+        }
+        save(); render();
+      });
+    });
+  }
+
+  function bindTicks(){
+    Array.prototype.forEach.call(document.querySelectorAll(".tick"), function(b){
+      b.addEventListener("click", function(){
+        var k = b.getAttribute("data-k"); if(!k) return;
+        if(store.checks[k]) delete store.checks[k]; else store.checks[k] = 1;
+        save(); render();
+      });
+    });
+  }
+
+  /* --------------------------------------------------------------- live data */
+  function renderSources(){
+    var names = ["Gmail","Google Calendar","Google Drive"];
+    el("sources").innerHTML = names.map(function(n){
+      var s = srcState[n], label = {live:"live", off:"snapshot", stale:"stale", err:"error", loading:"…"}[s]||s;
+      return '<span class="src" data-s="'+s+'" title="'+esc(srcNote[n]||"")+'">'+
+        '<span class="dot"></span>'+esc(n.replace("Google ",""))+' '+esc(label)+'</span>';
+    }).join("");
+  }
+
+  function describe(err, server){
+    var c = err && err.code;
+    if(c==="needs_reauth")        return "Reconnect "+server+" in claude.ai Settings → Connectors.";
+    if(c==="server_not_connected")return "Add "+server+" in claude.ai Settings → Connectors.";
+    if(c==="selection_required")  return "Pick which "+server+" account to use, then reload.";
+    if(c==="blocked_by_policy")   return server+" is blocked by policy here.";
+    if(c==="approval_required")   return server+" needs per-call approval, which artifacts cannot ask for.";
+    if(c==="not_in_manifest")     return "This page did not ask for that "+server+" tool.";
+    if(c==="server_unavailable")  return server+" is unreachable right now.";
+    if(c==="tool_error")          return (err.message||"The "+server+" call failed.");
+    if(c==="not_granted"||c==="capability_disabled"||c==="capability_removed")
+                                  return "Live data is off in this view.";
+    return (err && err.message) || "Could not reach "+server+".";
+  }
+  function authzDenied(c){
+    return c==="needs_reauth"||c==="server_not_connected"||c==="blocked_by_policy"||c==="approval_required";
+  }
+
+  var MONTHS = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  function parseSheetDate(s, refIso){
+    if(!s) return null;
+    var m = String(s).trim().match(/^([A-Za-z]{3})[a-z]*\s+(\d{1,2})$/);
+    if(!m) return null;
+    var mo = MONTHS[m[1].toLowerCase()]; if(!mo) return null;
+    var y = Number(refIso.slice(0,4));
+    var iso = y+"-"+String(mo).padStart(2,"0")+"-"+String(Number(m[2])).padStart(2,"0");
+    /* a date more than 60 days ahead of the reference belongs to last year */
+    if(U.daysBetween(refIso, iso) > 60) iso = (y-1)+iso.slice(4);
+    return iso;
+  }
+
+  function applyRosterSheet(text){
+    var lines = String(text).split("\n").filter(function(l){ return l.trim().indexOf("|")===0; });
+    if(lines.length < 3) return false;
+    var updated = 0;
+    lines.forEach(function(l){
+      var c = l.split("|").map(function(x){ return x.trim(); });
+      c.shift(); if(c.length && c[c.length-1]==="") c.pop();
+      var name = c[0]; if(!name || /^:?-+:?$/.test(name) || name==="Artist Name") return;
+      var row = E.DATA.roster.filter(function(a){ return a.name===name; })[0];
+      if(!row) return;
+      var dmed = parseSheetDate(c[5], E.DATA.snapshot);
+      var replied = parseSheetDate(c[7], E.DATA.snapshot);
+      var fu = /^(yes|y)$/i.test(c[6]||"") || !!parseSheetDate(c[6], E.DATA.snapshot);
+      if(dmed) row.dmed = dmed;
+      if(replied){ row.replied = replied; row.repliedApprox = false; }
+      else if(/^(yes|y)$/i.test(c[7]||"")){ row.replied = row.replied || row.dmed; row.repliedApprox = true; }
+      row.followUp = fu;
+      if(c[9]) row.next = c[9];
+      updated++;
+    });
+    return updated > 0;
+  }
+
+  function applyCalendar(payload){
+    var evs = (payload && payload.events) || [];
+    if(!evs.length) return false;
+    live.calendar = evs.map(function(e){
+      var st = (e.start&&(e.start.dateTime||e.start.date))||"";
+      var date = st.slice(0,10);
+      var time = e.start&&e.start.dateTime ? fmtTime(e.start.dateTime) : "all day";
+      var me = (e.attendees||[]).filter(function(a){ return a.self; })[0];
+      return { date:date, time:time, title:e.summary||"(untitled)",
+               rsvp: me && me.responseStatus==="needsAction" ? "needsAction" : null };
+    }).filter(function(e){ return e.date; })
+      .sort(function(a,b){ return a.date<b.date?-1:a.date>b.date?1:0; });
+    return true;
+  }
+  function fmtTime(dt){
+    var m = dt.match(/T(\d{2}):(\d{2})/); if(!m) return "";
+    var h = Number(m[1]), mi = m[2], ap = h>=12?"pm":"am", hh = h%12||12;
+    return hh+(mi==="00"?"":":"+mi)+ap;
+  }
+
+  function setSrc(server, state, note){
+    srcState[server] = state; srcNote[server] = note||"";
+    renderSources();
+  }
+
+  var mcp = null;
+  function startLive(){
+    if(!window.claude || !window.claude.use) return;
+    window.claude.use("mcp").then(function(m){
+      if(!m) return;                              // no live data; snapshot stands
+      mcp = m;
+      ["Gmail","Google Calendar","Google Drive"].forEach(function(n){ setSrc(n,"loading"); });
+
+      watch("Google Calendar","list_events",{
+        startTime: viewDate+"T00:00:00-04:00",
+        endTime: U.addDays(viewDate,14)+"T23:59:59-04:00",
+        timeZone: E.DATA.timezone, orderBy:"startTime", pageSize:50
+      }, function(p){ return applyCalendar(p); });
+
+      watch("Google Drive","read_file_content",{ fileId: E.DATA.rosterFileId }, function(p){
+        return p && p.fileContent ? applyRosterSheet(p.fileContent) : false; });
+
+      watch("Gmail","search_threads",{ query:"is:unread in:inbox", pageSize:30 }, function(p){
+        var t = (p&&p.threads)||[]; live.mailUnread = t.length; return t.length>0; });
+    }).catch(function(){ /* absence is a supported state */ });
+  }
+
+  function watch(server, tool, input, apply){
+    var retried = false;
+    try{
+      mcp.watchTool(server, tool, input, function(ev){
+        if(ev.type==="data"){
+          var ok = false;
+          try{ ok = apply(ev.result && ev.result.payload); }catch(e){ ok = false; }
+          var stamp = ev.result && ev.result.cache ? ev.result.cache.storedAt : null;
+          setSrc(server, ok?"live":"stale",
+            ok ? ("Read "+(stamp? new Date(stamp).toLocaleTimeString() : "just now"))
+               : "Answered, but nothing usable came back.");
+          render();
+        } else {
+          var c = ev.error && ev.error.code;
+          if(authzDenied(c)){
+            if(server==="Google Calendar") live.calendar = null;   // retract on denial
+            setSrc(server,"err", describe(ev.error, server)); render(); return;
+          }
+          if(ev.error && ev.error.retryable && !retried){
+            retried = true;
+            setTimeout(function(){ try{ mcp.invalidate(server, tool, input); }catch(e){} },
+              (ev.error.retryAfterMs || 1500) + Math.random()*800);
+            setSrc(server,"stale","Retrying — "+describe(ev.error, server));
+            return;
+          }
+          setSrc(server,"err", describe(ev.error, server));   // keep last-good data
+        }
+      }, { cache:{ staleTime: 120000 }, refetchInterval: 600000 });
+    }catch(e){ setSrc(server,"off",""); }
+  }
+
+  function recheckDoc(){
+    var btn = el("recheckDoc"); if(!btn) return;
+    if(!mcp){ btn.textContent = "Live data is off in this view"; btn.disabled = true; return; }
+    btn.textContent = "Counting…"; btn.disabled = true;
+    mcp.callTool("Google Drive","read_file_content",{ fileId: E.DATA.doc.fileId }, { cache:{ refresh:true } })
+      .then(function(res){
+        var txt = res && res.payload && res.payload.fileContent;
+        if(!txt) throw { code:"tool_error", message:"The doc came back empty." };
+        live.doc = countDrafts(txt);
+        render();
+      })
+      .catch(function(err){
+        btn.disabled = false;
+        btn.textContent = describe(err, "Google Drive");
+      });
+  }
+
+  /* Split the doc on its "# " headings and count words per draft section. */
+  function countDrafts(text){
+    var lines = String(text).split("\n");
+    var marks = [];
+    lines.forEach(function(l,i){ if(/^#\s+\S/.test(l)) marks.push({ i:i, name:l.replace(/^#\s+/,"").replace(/\*/g,"").trim() }); });
+    var want = ["Draft 1","Draft 2","Op-Ed Draft","Draft 3","Personal Essay Draft"];
+    var out = [];
+    want.forEach(function(nm){
+      var at = -1;
+      for(var k=0;k<marks.length;k++) if(marks[k].name.toLowerCase()===nm.toLowerCase()) at = k;
+      if(at<0) return;
+      var from = marks[at].i+1, to = at+1<marks.length ? marks[at+1].i : lines.length;
+      var body = lines.slice(from,to).filter(function(l){ return !/^\s*\*\*Works Cited\*\*/i.test(l); });
+      var stop = body.findIndex(function(l){ return /works cited/i.test(l); });
+      if(stop>=0) body = body.slice(0,stop);
+      var words = body.join(" ").replace(/[*_#>|]/g," ").split(/\s+/).filter(Boolean).length;
+      out.push({ name: nm==="Op-Ed Draft" ? "Op-Ed Draft (sectioned working copy)" : nm,
+                 words: words,
+                 target: nm==="Draft 3" ? 1200 : undefined,
+                 onTarget: nm==="Draft 3" && words<=1200,
+                 empty: words===0 });
+    });
+    return out.length ? { drafts: out, openNotes: E.DATA.doc.openNotes, fileId: E.DATA.doc.fileId } : E.DATA.doc;
+  }
+
+  /* ------------------------------------------------------------------ wiring */
+  el("prev").addEventListener("click", function(){ viewDate = U.addDays(viewDate,-1); render(); });
+  el("next").addEventListener("click", function(){ viewDate = U.addDays(viewDate, 1); render(); });
+  el("todayBtn").addEventListener("click", function(){ viewDate = localToday(); render(); });
+  document.addEventListener("keydown", function(e){
+    if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if(e.key==="ArrowLeft"){ viewDate = U.addDays(viewDate,-1); render(); }
+    if(e.key==="ArrowRight"){ viewDate = U.addDays(viewDate, 1); render(); }
+    if(e.key==="t"||e.key==="T"){ viewDate = localToday(); render(); }
+  });
+
+  /* A day boundary crossed while the tab sat open must re-roll the sheet. */
+  var lastSeen = localToday();
+  setInterval(function(){
+    var t = localToday();
+    if(t !== lastSeen){ lastSeen = t; viewDate = t; render(); }
+  }, 60000);
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState !== "visible") return;
+    var t = localToday();
+    if(t !== lastSeen){ lastSeen = t; viewDate = t; render(); }
+  });
+
+  render();
+  startLive();
+})();
+</script>

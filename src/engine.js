@@ -1,0 +1,578 @@
+/* Daily Checklist — deterministic date engine.
+ *
+ * This file is the ONE source of truth. It is inlined verbatim into the
+ * published page by build.js and exercised verbatim by verify.js, so the
+ * behaviour that is tested is the behaviour that ships.
+ *
+ * Dates are handled as "YYYY-MM-DD" strings converted to an integer day
+ * number via Date.UTC. No local-timezone arithmetic anywhere, so the same
+ * input always yields the same output regardless of where it runs.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.ENGINE = api;
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  /* ---------------------------------------------------------------- dates */
+
+  function dayNum(iso) {
+    var p = String(iso).split("-").map(Number);
+    return Math.floor(Date.UTC(p[0], p[1] - 1, p[2]) / 86400000);
+  }
+  function isoOf(n) {
+    return new Date(n * 86400000).toISOString().slice(0, 10);
+  }
+  /** 0=Sun .. 6=Sat */
+  function dow(iso) {
+    return new Date(dayNum(iso) * 86400000).getUTCDay();
+  }
+  /** Mon=0 .. Sun=6 — the producer week runs Monday to Sunday. */
+  function weekIdx(iso) {
+    return (dow(iso) + 6) % 7;
+  }
+  /** ISO date of the Monday that starts this date's week. */
+  function weekStart(iso) {
+    return isoOf(dayNum(iso) - weekIdx(iso));
+  }
+  function addDays(iso, n) {
+    return isoOf(dayNum(iso) + n);
+  }
+  function daysBetween(a, b) {
+    return dayNum(b) - dayNum(a);
+  }
+  var DOW_NAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  function pretty(iso) {
+    var p = iso.split("-").map(Number);
+    return DOW_NAME[dow(iso)] + ", " + MON[p[1] - 1] + " " + p[2];
+  }
+  function shortDate(iso) {
+    var p = iso.split("-").map(Number);
+    return MON[p[1] - 1] + " " + p[2];
+  }
+
+  /* ----------------------------------------------------------------- data */
+
+  var DATA = {
+    snapshot: "2026-08-22",
+    owner: "Milan",
+    timezone: "America/New_York",
+
+    /* Appear every single day, no exceptions. */
+    nonNegotiables: [
+      { id: "math", label: "Math practice", detail: "30 minutes", mins: 30 },
+      { id: "violin", label: "Violin practice", detail: "45 minutes", mins: 45 },
+      { id: "read", label: "Read Project Hail Mary", detail: "2 chapters", mins: 30 },
+      { id: "post", label: "Post 1 short-form video", detail: "producer account — @prodbabystu", mins: 20 }
+    ],
+
+    /* One per week, due by Sunday, resets Monday. */
+    weekly: { id: "remake", label: "1 remake", detail: "due by Sunday", mins: 90 },
+
+    dmQuotaPerWeek: 20,
+    rosterFileId: "1fxrI_1KjlUqDya8xuCuNSJGMogqxkN4KcmVd34nV3zM",
+
+    /* Roster, transcribed from "Artist Roster Tracker" (sheet modified Aug 17).
+     * dmed / replied are ISO or null. repliedApprox=true means the sheet said
+     * "Yes" with no date, so the DM date is used as the anchor — flagged in
+     * the corrections list rather than silently assumed. */
+    roster: [
+      { name: "luvfredo", tier: 1, ml: 92844, ig: "luvfredo1", dmed: "2026-08-05", followUp: false, replied: null, next: "" },
+      { name: "Ketchum", tier: 1, ml: 72000, ig: "iketchumall", dmed: "2026-08-05", followUp: false, replied: "2026-08-11", next: "wait for verse", promised: true, note: "Sent beats (siinamota 155bpm), added on Discord" },
+      { name: "yiru", tier: 2, ml: 32770, ig: "yirubeen", dmed: "2026-08-05", followUp: true, replied: "2026-08-06", next: "Wait for verse", promised: true, note: "Asked to send beats; follow-up already sent" },
+      { name: "xenx", tier: 2, ml: 25034, ig: "helloxenx", dmed: "2026-08-05", followUp: false, replied: null, next: "" },
+      { name: "incendiary", tier: 2, ml: 12000, ig: "goddamnparasite", dmed: "2026-07-15", followUp: true, replied: "2026-07-27", next: "Wait for verses", promised: true, note: "Sent beats; follow-up already sent" },
+      { name: "cohjo", tier: 3, ml: 7000, ig: "cohjoo", dmed: "2026-08-05", followUp: false, replied: null, next: "" },
+      { name: "FLAE", tier: 3, ml: 1833, ig: "flae_clouds", dmed: "2026-08-05", followUp: false, replied: null, next: "" },
+      { name: "Cimmi", tier: 3, ml: 1003, ig: "iam.cimmi", dmed: "2026-08-07", followUp: false, replied: "2026-08-11", next: "wait for verse", promised: true, note: "Sent beats" },
+
+      { name: "lyn", tier: null, ml: null, ig: "discord", dmed: "2026-08-13", followUp: false, replied: "2026-08-13", repliedApprox: true, next: "Artist recording — wait for send back", promised: true },
+      { name: "traykay!", tier: null, ml: null, ig: "discord", dmed: "2026-08-15", followUp: false, replied: "2026-08-15", repliedApprox: true, next: "Said soon — wait for verse", promised: true },
+      { name: "SNappz", tier: null, ml: null, ig: "tiktok/discord", dmed: "2026-08-16", followUp: false, replied: "2026-08-16", repliedApprox: true, next: "Wait for finished track (Discord: stu_00265)", promised: true },
+
+      { name: "Mxdboi", tier: 4, ml: 612, ig: "", dmed: "2026-08-17", followUp: false, replied: "2026-08-17", repliedApprox: true, next: "Remastering — wait for verse", promised: true },
+      { name: "6ixteen", tier: 4, ml: 357, ig: "", dmed: "2026-08-17", followUp: false, replied: "2026-08-17", repliedApprox: true, next: "Wait for verse (Discord: 16sluts)", promised: true },
+
+      { name: "neek", tier: 3, ml: 9179, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "brysce", tier: 3, ml: 3543, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "Sixteenrain", tier: 3, ml: 2317, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "BE4N", tier: 3, ml: 2077, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "Zay2Ka$h", tier: 3, ml: 1636, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "kin", tier: 3, ml: 1386, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "eee!", tier: 3, ml: 1000, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "MLA(TM)", tier: 4, ml: 862, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "Krystlz", tier: 4, ml: 463, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "zayna", tier: 4, ml: 437, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "Discxver", tier: 4, ml: 205, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "loctify", tier: 4, ml: null, ig: "loctifyy", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "WeRelyonGen.", tier: 4, ml: null, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "exxsto", tier: null, ml: null, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply — joined Discord server that day", discordSignal: true },
+      { name: "3EQUAL", tier: null, ml: null, ig: "", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "amir", tier: null, ml: null, ig: "everything4amir", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "ashryno", tier: null, ml: null, ig: "ashrynoo", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+      { name: "kaisani", tier: null, ml: null, ig: "hikaisani", dmed: "2026-08-17", followUp: false, replied: null, next: "Wait for reply" },
+
+      /* No DM date in the sheet — cannot enter either bucket. Surfaced as a correction. */
+      { name: "Chaes", tier: 4, ml: 301, ig: "", dmed: null, followUp: false, replied: null, next: "run it back", noDate: true },
+      { name: "Cristal Ventura", tier: 5, ml: 82, ig: "", dmed: null, followUp: false, replied: null, next: "angels dont cry", noDate: true }
+    ],
+
+    /* Big projects, back-planned from their deadline. Only the step whose
+     * date matches lands on that day's list. */
+    projects: [
+      {
+        id: "oped",
+        name: "Op-Ed draft 3",
+        deadline: "2026-08-27",
+        deadlineLabel: "Brenna session, Thu Aug 27, 2:45pm",
+        why: "Draft 3 is already written and already on target at 1,197 words. What is left is the four revision notes you left yourself in the doc.",
+        steps: [
+          { date: "2026-08-22", text: "Act on your note “bring to beginning” — move that passage up into the opening.", mins: 30 },
+          { date: "2026-08-23", text: "Act on “not really a new take” + “nothing new being said” — rewrite both flagged passages around a sharper claim.", mins: 45 },
+          { date: "2026-08-24", text: "Act on “risks sounding like life advice from a 16 year old” — revise the how-to-help section's tone.", mins: 30 },
+          { date: "2026-08-25", text: "Read draft 3 aloud start to finish. Fix transitions. Confirm it is still under 1,200 words.", mins: 40 },
+          { date: "2026-08-26", text: "Resolve the 4 open comment threads, then email draft 3 to Brenna so she reads it before the session.", mins: 20 },
+          { date: "2026-08-27", text: "Session with Brenna, 2:45–3:45pm. Bring the list of cuts you made.", mins: 60 }
+        ]
+      },
+      {
+        id: "essay",
+        name: "Personal essay first draft",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3, 2:00pm",
+        why: "The heading exists in the shared doc but the section is empty. Dennis expects a draft branching off the op-ed material.",
+        steps: [
+          { date: "2026-08-27", text: "Pick which op-ed anecdote becomes the essay's spine. Write 3 sentences on why that one.", mins: 15 },
+          { date: "2026-08-28", text: "Write the 5-beat outline for the essay.", mins: 30 },
+          { date: "2026-08-29", text: "Draft the opening scene — about 250 words.", mins: 40 },
+          { date: "2026-08-30", text: "Draft the middle / the turn — about 250 words.", mins: 40 },
+          { date: "2026-08-31", text: "Draft the reflection and ending — about 250 words.", mins: 40 },
+          { date: "2026-09-01", text: "Read through and cut to a clean ~650 words.", mins: 30 },
+          { date: "2026-09-02", text: "Paste into “Personal Essay Draft” in the shared doc; note open questions for Dennis.", mins: 20 }
+        ]
+      },
+      {
+        id: "schoolhouse",
+        name: "Schoolhouse tutoring certification",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3",
+        why: "Eligible to tutor Algebra 1 and Geometry. Needs LEADS training plus both course challenges.",
+        steps: [
+          { date: "2026-08-23", text: "Log into Schoolhouse and start LEADS training, module 1.", mins: 30 },
+          { date: "2026-08-25", text: "Finish the remaining LEADS training modules.", mins: 40 },
+          { date: "2026-08-28", text: "Sit the Algebra 1 course challenge.", mins: 45 },
+          { date: "2026-08-30", text: "Sit the Geometry course challenge.", mins: 45 },
+          { date: "2026-09-01", text: "Buffer — retake whichever challenge you did not pass, otherwise mark this done.", mins: 30 }
+        ]
+      },
+      {
+        id: "psat",
+        name: "PSAT benchmark",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3",
+        why: "Dennis pairs you with a tutor once benchmark results are in. ScoreSmart login arrived from Rachel on Aug 20.",
+        steps: [
+          { date: "2026-08-24", text: "Email school administration to confirm your October PSAT date.", mins: 10 },
+          { date: "2026-08-26", text: "Log into ScoreSmart, confirm the account works, and block Saturday morning for the test.", mins: 15 },
+          { date: "2026-08-29", text: "Sit the full benchmark practice PSAT in one uninterrupted block.", mins: 165 },
+          { date: "2026-08-30", text: "Send the score report to Dennis and Rachel.", mins: 10 }
+        ]
+      },
+      {
+        id: "library",
+        name: "Muhlenberg Library fireside chat",
+        deadline: "2026-09-03",
+        deadlineLabel: "Report progress to Dennis, Thu Sep 3",
+        why: "Muhlenberg has a 4–6 month application runway, so the outreach has to start now to be worth anything.",
+        steps: [
+          { date: "2026-08-25", text: "Find the Muhlenberg Library programming contact and their proposal requirements.", mins: 25 },
+          { date: "2026-08-27", text: "Draft the fireside-chat pitch email — format, timing, your mom as the Stanford nutrition expert.", mins: 30 },
+          { date: "2026-08-28", text: "Send the pitch email.", mins: 10 }
+        ]
+      },
+      {
+        id: "childrensbook",
+        name: "Children's book presentation outline",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3",
+        why: "The second library project, at a different venue, so it can run on a faster turnaround than Muhlenberg.",
+        steps: [
+          { date: "2026-08-31", text: "Pick the concept and the target age group. Five bullets, no more.", mins: 25 },
+          { date: "2026-09-01", text: "Draft the presentation outline.", mins: 35 },
+          { date: "2026-09-02", text: "Tighten it and send to Dennis with your venue questions.", mins: 20 }
+        ]
+      },
+      {
+        id: "dialogues",
+        name: "Schoolhouse Dialogues #3",
+        deadline: "2026-09-03",
+        deadlineLabel: "Dennis session, Thu Sep 3",
+        why: "Two done (DEI, foreign intervention). Three is the portfolio minimum; Dennis suggested aiming for five.",
+        steps: [
+          { date: "2026-08-22", text: "Reply to Dennis's Aug 11 “Dialogues Program” email — it has been sitting 11 days.", mins: 10 },
+          { date: "2026-08-26", text: "Book dialogue #3 at schoolhouse.world/dialogues.", mins: 10 },
+          { date: "2026-09-02", text: "Complete dialogue #3.", mins: 60 }
+        ]
+      }
+    ],
+
+    /* Calendar snapshot. rsvp:"needsAction" means an unanswered invite. */
+    calendar: [
+      { date: "2026-08-22", time: "9:30–11:00am", title: "Judo basics", rsvp: null },
+      { date: "2026-08-23", time: "8:00pm", title: "LAIVY — Mercury Lounge", rsvp: null, conflict: "ticketSold" },
+      { date: "2026-08-24", time: "7:00–8:00am", title: "Judo", rsvp: null },
+      { date: "2026-08-26", time: "7:00–8:00am", title: "Judo", rsvp: null },
+      { date: "2026-08-27", time: "2:45–3:45pm", title: "Milan — Op-Ed (Brenna Feeney)", rsvp: "needsAction" },
+      { date: "2026-08-28", time: "7:00pm", title: "slayr — Half Blood Tour, Irving Plaza", rsvp: null },
+      { date: "2026-08-29", time: "9:30–11:00am", title: "Judo basics", rsvp: null },
+      { date: "2026-08-31", time: "7:00–8:00am", title: "Judo", rsvp: null },
+      { date: "2026-09-02", time: "7:00–8:00am", title: "Judo", rsvp: null },
+      { date: "2026-09-03", time: "2:00–3:00pm", title: "Milan | Dennis | HA Session", rsvp: "needsAction" },
+      { date: "2026-09-03", time: "10:00pm", title: "slayr — Half Blood Tour, Irving Plaza", rsvp: null },
+      { date: "2026-09-05", time: "9:30–11:00am", title: "Judo basics", rsvp: null }
+    ],
+
+    /* Action items pulled out of message bodies, not just subject lines. */
+    mail: [
+      { id: "tm-seller", from: "Ticketmaster", date: "2026-08-22", text: "Seller information still needed before your LAIVY ticket payout is released.", urgent: true },
+      { id: "dialogues-reply", from: "Dennis Oussenko", date: "2026-08-11", text: "“Let me know what you think” on the Dialogues program — still unanswered.", owed: true },
+      { id: "scoresmart", from: "Rachel Potts", date: "2026-08-20", text: "ScoreSmart account is live; login is in her Aug 20 email.", urgent: false }
+    ],
+
+    /* Read out of the shared Google Doc "Milan - Op-Ed" (modified Aug 21). */
+    doc: {
+      title: "Milan - Op-Ed",
+      fileId: "1apXn2ledIKVEvbV9AdOsC6jPmr-GsYLt1v2aS7Oyun8",
+      drafts: [
+        { name: "Draft 1", words: 4042 },
+        { name: "Draft 2", words: 1838 },
+        { name: "Op-Ed Draft (sectioned working copy)", words: 686 },
+        { name: "Draft 3", words: 1197, target: 1200, onTarget: true },
+        { name: "Personal Essay Draft", words: 0, empty: true }
+      ],
+      openNotes: [
+        "bring to beginning",
+        "risks sounding like life advice from a 16 year old",
+        "nothing new being said",
+        "not really a new take"
+      ]
+    },
+
+    /* Producer socials. No connector exists for any of these. */
+    socials: {
+      handle: "prodbabystu",
+      profile: "Producer Browser",
+      platforms: ["Instagram", "Discord", "TikTok", "SoundCloud"]
+    },
+
+    /* Sheet rows that do not match what the doc/mail/calendar say, or that
+     * are internally malformed. */
+    sheetCorrections: [
+      { row: "incendiary", change: "“Follow-up Sent?” says No, but “sent follow up” is sitting in an unnamed column further right. Set Follow-up Sent? = Yes (Jul 27) and clear the stray cell." },
+      { row: "yiru", change: "Same misalignment: Follow-up Sent? = “no” while “follow up sent” sits in a stray column. Set Follow-up Sent? = Yes and clear the stray cell." },
+      { row: "Chaes", change: "“discord connection” is in the Date DMed column, so this row has no usable date and can never trigger a follow-up. Move it to Sound/Notes and put a real date in Date DMed." },
+      { row: "Cristal Ventura", change: "Same as Chaes — “discord connection” is in Date DMed. Move it and add a real date." },
+      { row: "lyn, traykay!, SNappz, Mxdboi, 6ixteen", change: "Replied? = “Yes” with no date, so the nudge clock has to be anchored to the DM date instead. Put the actual reply date in Replied?." },
+      { row: "Krystlz → kaisani (Aug 17 cohort)", change: "Tier and Monthly Listeners are shifted one column left on several of these rows. Re-align before the numbers are trusted." },
+      { row: "exxsto", change: "Marked “Wait for reply”, but the note says they joined your Discord that same day. That is a live signal the sheet is not reflecting — check Discord and update Replied?." }
+    ]
+  };
+
+  /* --------------------------------------------------------------- engine */
+
+  var FOLLOW_UP_DAYS = 7;
+  var MAX_ROSTER_ACTIONS_PER_DAY = 8; // keep the day finishable in one sitting
+
+  /* Actions you have logged on the page. Recorded permanently (not per-day),
+   * because that is what makes a name leave the list:
+   *   followUpSent[name] = ISO  — bucket 1 satisfied, stop asking.
+   *   nudged[name]       = ISO  — bucket 2 clock restarts from that date.
+   * Without this the buckets never drain and the page becomes wallpaper. */
+  function normOverrides(ov) {
+    ov = ov || {};
+    return { followUpSent: ov.followUpSent || {}, nudged: ov.nudged || {} };
+  }
+
+  /** Bucket 1 — DMed 7+ days ago, no reply, no follow-up sent yet. */
+  function bucketOne(today, ov) {
+    ov = normOverrides(ov);
+    return DATA.roster
+      .filter(function (a) {
+        if (!a.dmed || a.replied || a.followUp) return false;
+        if (ov.followUpSent[a.name]) return false; // you already sent it
+        return daysBetween(a.dmed, today) >= FOLLOW_UP_DAYS;
+      })
+      .map(function (a) {
+        return { artist: a, days: daysBetween(a.dmed, today), kind: "follow-up", since: a.dmed };
+      });
+  }
+
+  /** Bucket 2 — they replied and promised something, then went quiet 7+ days.
+   * A logged nudge restarts the clock rather than removing them: they still
+   * owe you a verse, you just should not chase again for another week. */
+  function bucketTwo(today, ov) {
+    ov = normOverrides(ov);
+    return DATA.roster
+      .filter(function (a) { return a.replied && a.promised; })
+      .map(function (a) {
+        var last = ov.nudged[a.name] && dayNum(ov.nudged[a.name]) > dayNum(a.replied)
+          ? ov.nudged[a.name] : a.replied;
+        return { artist: a, days: daysBetween(last, today), kind: "nudge", since: last,
+                 nudgedBefore: !!ov.nudged[a.name] };
+      })
+      .filter(function (x) { return x.days >= FOLLOW_UP_DAYS; });
+  }
+
+  /** Tier first, then reach, then how overdue. */
+  function rankRoster(list) {
+    return list.slice().sort(function (x, y) {
+      var tx = x.artist.tier == null ? 99 : x.artist.tier;
+      var ty = y.artist.tier == null ? 99 : y.artist.tier;
+      if (tx !== ty) return tx - ty;
+      var mx = x.artist.ml || 0, my = y.artist.ml || 0;
+      if (mx !== my) return my - mx;
+      return y.days - x.days;
+    });
+  }
+
+  /** New DMs sent inside the Mon–Sun week containing `today`. */
+  function dmsThisWeek(today) {
+    var ws = weekStart(today), we = addDays(ws, 6);
+    return DATA.roster.filter(function (a) {
+      return a.dmed && dayNum(a.dmed) >= dayNum(ws) && dayNum(a.dmed) <= dayNum(we);
+    }).length;
+  }
+
+  function weeklyRemake(today) {
+    var idx = weekIdx(today);            // Mon=0 .. Sun=6
+    var daysLeft = 6 - idx;              // 0 on Sunday
+    var status = daysLeft === 0 ? "due-today" : daysLeft <= 2 ? "tight" : "on-track";
+    return {
+      id: DATA.weekly.id,
+      label: DATA.weekly.label,
+      detail: DATA.weekly.detail,
+      mins: DATA.weekly.mins,
+      weekOf: weekStart(today),
+      dueDate: addDays(weekStart(today), 6),
+      daysLeft: daysLeft,
+      status: status,
+      note: daysLeft === 0
+        ? "Due today. This is the last day of the week."
+        : daysLeft === 1
+          ? "Due tomorrow."
+          : daysLeft + " days left this week."
+    };
+  }
+
+  function projectStepsFor(today) {
+    var out = [];
+    DATA.projects.forEach(function (p) {
+      p.steps.forEach(function (s) {
+        if (s.date === today) {
+          out.push({
+            projectId: p.id,
+            project: p.name,
+            deadline: p.deadline,
+            deadlineLabel: p.deadlineLabel,
+            text: s.text,
+            mins: s.mins,
+            daysToDeadline: daysBetween(today, p.deadline),
+            stepIndex: p.steps.indexOf(s) + 1,
+            stepCount: p.steps.length
+          });
+        }
+      });
+    });
+    return out;
+  }
+
+  function eventsFor(today, spanDays) {
+    var end = addDays(today, spanDays == null ? 7 : spanDays);
+    return DATA.calendar.filter(function (e) {
+      return dayNum(e.date) >= dayNum(today) && dayNum(e.date) <= dayNum(end);
+    });
+  }
+
+  function warningsFor(today, opts) {
+    opts = opts || {};
+    var w = [];
+
+    /* 1. Snapshot age — the page cannot re-read your socials on its own. */
+    var age = daysBetween(DATA.snapshot, today);
+    if (!opts.live && age > 0) {
+      w.push({
+        id: "snapshot-age",
+        level: age >= 3 ? "high" : "medium",
+        title: "Working from a " + age + "-day-old sweep",
+        body: "Gmail, Calendar and the roster sheet were last read on " + shortDate(DATA.snapshot) +
+          ". Connect the live sources or re-run the sweep before trusting the roster buckets."
+      });
+    }
+
+    /* 2. Unanswered invites, escalating as the event approaches. */
+    DATA.calendar.forEach(function (e) {
+      if (e.rsvp !== "needsAction") return;
+      var d = daysBetween(today, e.date);
+      if (d < 0) return;
+      w.push({
+        id: "rsvp-" + e.date + "-" + e.title,
+        level: d <= 2 ? "high" : "medium",
+        title: "Unanswered invite: " + e.title,
+        body: shortDate(e.date) + " at " + e.time + " — your RSVP is still “needs action”" +
+          (d === 0 ? ", and it is today." : d === 1 ? ", and it is tomorrow." : ", " + d + " days out.")
+      });
+    });
+
+    /* 3. Calendar disagrees with mail. */
+    DATA.calendar.forEach(function (e) {
+      if (e.conflict !== "ticketSold" ) return;
+      if (daysBetween(today, e.date) < 0) return;
+      w.push({
+        id: "conflict-" + e.date,
+        level: "medium",
+        title: "Calendar says you are going to " + e.title,
+        body: "Ticketmaster emailed on Aug 21 that your listing for this show sold. The calendar entry is stale — delete it or you will keep planning around a show you sold your seat to."
+      });
+    });
+
+    /* 4. The doc disagrees with Dennis's recap. */
+    if (opts.docOnTarget !== false) {
+      w.push({
+        id: "doc-vs-recap",
+        level: "low",
+        title: "One of Dennis's action items is already done",
+        body: "The 8/20 recap asks you to cut draft two to ~1,200 words as a new draft three. Draft 3 is already in the doc at 1,197 words. Tell him rather than redoing it."
+      });
+    }
+
+    /* 5. DM quota. */
+    var used = dmsThisWeek(today), quota = DATA.dmQuotaPerWeek;
+    if (used >= quota) {
+      w.push({
+        id: "quota",
+        level: "medium",
+        title: "New-DM quota is spent for this week",
+        body: used + " of " + quota + " new DMs already went out in the week of " + shortDate(weekStart(today)) +
+          ". Follow-ups and nudges to people you already contacted are not new DMs — those still go out."
+      });
+    }
+
+    /* 6. Roster spike. */
+    var total = bucketOne(today, opts.overrides).length + bucketTwo(today, opts.overrides).length;
+    if (total >= 10) {
+      w.push({
+        id: "roster-spike",
+        level: "medium",
+        title: total + " roster actions land today",
+        body: "That is more than one sitting. The list shows the top " + MAX_ROSTER_ACTIONS_PER_DAY +
+          " by tier and reach; the rest are queued below and roll to tomorrow."
+      });
+    }
+
+    /* 7. The sheet-lags-reality warning the roster rules call for. */
+    var waiting = DATA.roster.filter(function (a) {
+      return /wait for reply/i.test(a.next || "");
+    }).length;
+    if (waiting > 0) {
+      w.push({
+        id: "sheet-lag",
+        level: opts.live ? "low" : "medium",
+        title: waiting + " rows say “Wait for reply” and cannot be verified",
+        body: "Those are exactly the rows that go stale. Confirming them means reading Instagram, Discord, TikTok and SoundCloud as @" +
+          DATA.socials.handle + " in the “" + DATA.socials.profile + "” Chrome profile — no connector can reach those."
+      });
+    }
+
+    /* 8. Weekly remake escalation. */
+    var wk = weeklyRemake(today);
+    if (wk.status !== "on-track") {
+      w.push({
+        id: "remake",
+        level: wk.status === "due-today" ? "high" : "medium",
+        title: wk.status === "due-today" ? "The weekly remake is due today" : "Weekly remake: " + wk.daysLeft + " day(s) left",
+        body: "It resets Monday whether or not it is finished. Week of " + shortDate(wk.weekOf) + "."
+      });
+    }
+
+    var order = { high: 0, medium: 1, low: 2 };
+    return w.sort(function (a, b) { return order[a.level] - order[b.level]; });
+  }
+
+  /** The whole day, computed from `today` alone. */
+  function buildDay(today, opts) {
+    opts = opts || {};
+    var b1 = rankRoster(bucketOne(today, opts.overrides));
+    var b2 = rankRoster(bucketTwo(today, opts.overrides));
+    var all = rankRoster(b1.concat(b2));
+    var shown = all.slice(0, MAX_ROSTER_ACTIONS_PER_DAY);
+    var queued = all.slice(MAX_ROSTER_ACTIONS_PER_DAY);
+
+    var steps = projectStepsFor(today);
+    var wk = weeklyRemake(today);
+
+    var mins = 0;
+    DATA.nonNegotiables.forEach(function (n) { mins += n.mins; });
+    steps.forEach(function (s) { mins += s.mins; });
+    mins += shown.length * 4;
+    if (wk.status !== "on-track") mins += wk.mins;
+
+    return {
+      date: today,
+      pretty: pretty(today),
+      dow: dow(today),
+      isMonday: dow(today) === 1,
+      nonNegotiables: DATA.nonNegotiables.slice(),
+      weekly: wk,
+      steps: steps,
+      roster: { bucketOne: b1, bucketTwo: b2, shown: shown, queued: queued, total: all.length },
+      events: DATA.calendar.filter(function (e) { return e.date === today; }),
+      week: eventsFor(today, 7),
+      mail: DATA.mail.slice(),
+      warnings: warningsFor(today, opts),
+      dmsThisWeek: dmsThisWeek(today),
+      dmQuota: DATA.dmQuotaPerWeek,
+      estimatedMinutes: mins
+    };
+  }
+
+  /** Every remaining step of every project, for the ladder view. */
+  function ladder(fromDate) {
+    return DATA.projects.map(function (p) {
+      return {
+        id: p.id,
+        name: p.name,
+        deadline: p.deadline,
+        deadlineLabel: p.deadlineLabel,
+        why: p.why,
+        steps: p.steps.map(function (s, i) {
+          return {
+            date: s.date,
+            pretty: pretty(s.date),
+            text: s.text,
+            mins: s.mins,
+            n: i + 1,
+            past: fromDate ? dayNum(s.date) < dayNum(fromDate) : false,
+            today: fromDate ? s.date === fromDate : false
+          };
+        })
+      };
+    });
+  }
+
+  return {
+    DATA: DATA,
+    buildDay: buildDay,
+    ladder: ladder,
+    bucketOne: bucketOne,
+    bucketTwo: bucketTwo,
+    weeklyRemake: weeklyRemake,
+    dmsThisWeek: dmsThisWeek,
+    projectStepsFor: projectStepsFor,
+    warningsFor: warningsFor,
+    util: { dayNum: dayNum, isoOf: isoOf, dow: dow, weekStart: weekStart, addDays: addDays, daysBetween: daysBetween, pretty: pretty, shortDate: shortDate },
+    MAX_ROSTER_ACTIONS_PER_DAY: MAX_ROSTER_ACTIONS_PER_DAY,
+    FOLLOW_UP_DAYS: FOLLOW_UP_DAYS
+  };
+});

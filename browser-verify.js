@@ -1,0 +1,302 @@
+#!/usr/bin/env node
+/* Drives the real published page in Chromium with a controllable clock, so
+ * the daily roll-over is observed in the DOM rather than asserted in Node. */
+
+const { chromium } = require("playwright-core");
+const path = require("path");
+
+const FILE = "file://" + path.join(__dirname, "dist/checklist.html");
+const EXE = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
+
+let pass = 0, fail = 0; const failures = [];
+function check(name, cond, detail) {
+  if (cond) pass++; else { fail++; failures.push(name + (detail ? "  → " + detail : "")); }
+}
+function section(t){ console.log("\n\x1b[1m" + t + "\x1b[0m"); }
+
+/* Clock shim: `new Date()` and `Date.now()` follow window.__NOW; every other
+ * Date form behaves normally so the engine's Date.UTC maths is untouched. */
+const clockShim = `
+  window.__NOW = __SEED__;
+  (function(){
+    const _D = Date;
+    function F(...a){ return a.length === 0 ? new _D(window.__NOW) : new _D(...a); }
+    F.prototype = _D.prototype;
+    F.now = () => window.__NOW;
+    F.UTC = _D.UTC; F.parse = _D.parse;
+    Object.setPrototypeOf(F, _D);
+    window.Date = F;
+  })();
+`;
+
+const ms = (iso, hhmm = "12:00") => new Date(iso + "T" + hhmm + ":00-04:00").getTime();
+
+/* The sandbox has no route to fonts.googleapis.com, and waiting on it hangs
+ * every page load. Cut the font hosts so the suite is hermetic; the page
+ * falls back to its declared stacks, which is what we assert against anyway. */
+async function cutFonts(ctx) {
+  await ctx.route("**://fonts.googleapis.com/**", r => r.abort());
+  await ctx.route("**://fonts.gstatic.com/**", r => r.abort());
+}
+
+async function openAt(browser, iso, hhmm) {
+  const ctx = await browser.newContext({
+    timezoneId: "America/New_York", viewport: { width: 1200, height: 1400 },
+  });
+  await cutFonts(ctx);
+  await ctx.addInitScript(clockShim.replace("__SEED__", String(ms(iso, hhmm))));
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  const errs = [];
+  page.on("pageerror", e => errs.push(String(e)));   // real JS exceptions only
+  const ignorable = t => /ERR_FAILED|ERR_BLOCKED|fonts\.(googleapis|gstatic)/.test(t);
+  page.on("console", m => { if (m.type() === "error" && !ignorable(m.text())) errs.push(m.text()); });
+  await page.goto(FILE, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.getElementById("headline").textContent !== "—");
+  return { ctx, page, errs };
+}
+
+const snap = page => page.evaluate(() => ({
+  headline: document.getElementById("headline").innerText.trim(),
+  eyebrow:  document.getElementById("eyebrow").innerText.trim(),
+  nowLabel: document.getElementById("nowLabel").innerText.trim(),
+  load:     document.getElementById("load").innerText.trim(),
+  daily:    document.querySelectorAll("#daily .row").length,
+  dailyLabels: [...document.querySelectorAll("#daily .row-t")].map(e => e.innerText.trim()),
+  dailyCount: document.getElementById("dailyCount").innerText.trim(),
+  remakeChip: (document.querySelector("#weekly .chip") || {}).innerText || "",
+  remakeState: (document.querySelector("#weekly .remake") || {}).className || "",
+  remakeWeek: (document.querySelector("#weekly .week") || {}).title || "",
+  steps:    document.querySelectorAll("#steps .step").length,
+  stepProjects: [...document.querySelectorAll("#steps .step-proj")].map(e => e.innerText.trim()),
+  rosterCount: document.getElementById("rosterCount").innerText.trim(),
+  b1: document.querySelectorAll("#roster .bucket:nth-of-type(1) .artist .a-name").length,
+  b2: document.querySelectorAll("#roster .bucket:nth-of-type(2) .artist .a-name").length,
+  bucketHeads: [...document.querySelectorAll("#roster .bucket-head h3")].map(e => e.innerText.trim()),
+  // textContent, not innerText: collapsed <details> alerts are still fired,
+  // just not on screen, and both need to be counted.
+  alerts:   [...document.querySelectorAll(".alert-t")].map(e => e.textContent.trim()),
+  alertsVisible: [...document.querySelectorAll(".alerts > .alert .alert-t")].length,
+  quota:    document.getElementById("quotaLabel").innerText.trim(),
+  ladder:   document.querySelectorAll("#ladder .proj").length,
+  rungsNow: [...document.querySelectorAll("#ladder .rung.now .rung-t")].map(e => e.innerText.trim()),
+  fixRows:  document.querySelectorAll("#fix tbody tr").length,
+  socials:  document.getElementById("socials").innerText.slice(0, 60),
+  docRows:  document.querySelectorAll("#doc tbody tr").length,
+}));
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: EXE, args: ["--no-sandbox"] });
+
+  /* ── A. It renders, with no JS errors ─────────────────────────────── */
+  section("A. Renders cleanly on Sat Aug 22");
+  {
+    const { ctx, page, errs } = await openAt(browser, "2026-08-22");
+    const s = await snap(page);
+    check("no page errors", errs.length === 0, errs.join(" | "));
+    check("headline is Saturday, Aug 22", /Saturday, Aug 22/.test(s.headline), s.headline);
+    check("eyebrow says today", /today/i.test(s.eyebrow), s.eyebrow);
+    check("4 non-negotiables", s.daily === 4, String(s.daily));
+    check("ladder shows 7 projects", s.ladder === 7, String(s.ladder));
+    check("sheet corrections listed", s.fixRows === 7, String(s.fixRows));
+    check("op-ed table has 5 sections", s.docRows === 5, String(s.docRows));
+    check("socials lane says it cannot check", /cannot check/.test(s.socials), s.socials);
+    check("buckets stay separate", s.bucketHeads.length === 2, JSON.stringify(s.bucketHeads));
+    console.log("   " + s.headline + "   " + s.load);
+    console.log("   daily: " + s.dailyLabels.join(" · "));
+    console.log("   steps: " + s.stepProjects.join(" · "));
+    console.log("   roster: " + s.rosterCount + "   " + s.quota);
+    console.log("   buckets: " + s.bucketHeads.join("  |  "));
+    console.log("   alerts: " + s.alerts.length);
+    s.alerts.forEach(a => console.log("      · " + a));
+    await page.screenshot({ path: "shots/aug22.png", fullPage: true });
+    await ctx.close();
+  }
+
+  /* ── B. Same page, opened on later real dates ─────────────────────── */
+  section("B. Opened fresh on each of the next 16 days");
+  console.log("   date        headline                 remake        steps  roster    alerts");
+  const seen = [];
+  for (let i = 0; i < 16; i++) {
+    const iso = new Date(Date.UTC(2026, 7, 22 + i)).toISOString().slice(0, 10);
+    const { ctx, page, errs } = await openAt(browser, iso);
+    const s = await snap(page);
+    seen.push({ iso, s });
+    check(iso + " no errors", errs.length === 0, errs.join("|"));
+    check(iso + " shows its own date", s.nowLabel === iso, s.nowLabel);
+    check(iso + " keeps 4 non-negotiables", s.daily === 4, String(s.daily));
+    check(iso + " two buckets always", s.bucketHeads.length === 2);
+    check(iso + " alert rail stays short", s.alertsVisible <= 4,
+      s.alertsVisible + " expanded of " + s.alerts.length);
+    console.log("   " + iso + "  " + s.headline.padEnd(24) +
+      s.remakeChip.padEnd(13) + String(s.steps).padEnd(7) +
+      s.rosterCount.replace(" due · showing ", "/").padEnd(10) + s.alerts.length);
+    await ctx.close();
+  }
+
+  /* ── C. The weekly remake rolls over on Monday ────────────────────── */
+  section("C. Weekly remake across the Sunday→Monday boundary");
+  const sun = seen.find(x => x.iso === "2026-08-23").s;
+  const mon = seen.find(x => x.iso === "2026-08-24").s;
+  const tue = seen.find(x => x.iso === "2026-08-25").s;
+  check("Sunday reads DUE TODAY", /due today/i.test(sun.remakeChip), sun.remakeChip);
+  check("Sunday is styled critical", /due/.test(sun.remakeState), sun.remakeState);
+  check("Monday resets to 6 days left", /6d left/i.test(mon.remakeChip), mon.remakeChip);
+  check("Monday drops the critical styling", !/ due/.test(mon.remakeState), mon.remakeState);
+  check("Monday starts a new week", sun.remakeWeek !== mon.remakeWeek, sun.remakeWeek + " vs " + mon.remakeWeek);
+  check("Tuesday continues that week", mon.remakeWeek === tue.remakeWeek);
+  console.log("   Sun Aug 23  " + sun.remakeChip + "   (" + sun.remakeWeek + ")");
+  console.log("   Mon Aug 24  " + mon.remakeChip + "   (" + mon.remakeWeek + ")   ← rolled over");
+  console.log("   Tue Aug 25  " + tue.remakeChip + "   (" + tue.remakeWeek + ")");
+
+  /* ── D. Roster buckets fill on the right days ─────────────────────── */
+  section("D. Roster follow-up cliff");
+  const r23 = seen.find(x => x.iso === "2026-08-23").s;
+  const r24 = seen.find(x => x.iso === "2026-08-24").s;
+  check("Aug 23 roster is small", /^11 due/.test(r23.rosterCount), r23.rosterCount);
+  check("Aug 24 roster jumps to 31", /^31 due/.test(r24.rosterCount), r24.rosterCount);
+  check("Aug 24 warns about the spike", r24.alerts.some(a => /roster actions land today/.test(a)),
+    r24.alerts.join(" | "));
+  check("Aug 24 caps what it shows at 8", r24.b1 + r24.b2 === 8, String(r24.b1 + r24.b2));
+  console.log("   Aug 23  " + r23.rosterCount + "   shown " + (r23.b1 + r23.b2));
+  console.log("   Aug 24  " + r24.rosterCount + "   shown " + (r24.b1 + r24.b2) + "  ← Aug 17 cohort hits day 7");
+
+  /* ── E. Quota warning clears with the new week ────────────────────── */
+  section("E. DM quota");
+  check("Aug 22 shows quota spent", /20\/20/.test(seen.find(x=>x.iso==="2026-08-22").s.quota));
+  check("Aug 24 shows a clean week", /0\/20/.test(mon.quota), mon.quota);
+  console.log("   Aug 22  " + seen.find(x=>x.iso==="2026-08-22").s.quota);
+  console.log("   Aug 24  " + mon.quota);
+
+  /* ── F. Today's rung is highlighted in the ladder ─────────────────── */
+  section("F. Ladder highlights only today's rung");
+  seen.forEach(({ iso, s }) => {
+    check(iso + " highlighted rungs match today's steps", s.rungsNow.length === s.steps,
+      s.rungsNow.length + " highlighted vs " + s.steps + " steps");
+  });
+  console.log("   Every day: highlighted rungs == today's step count.");
+
+  /* ── G. Watching it roll over with the tab left open ──────────────── */
+  section("G. Tab left open across midnight Sunday → Monday");
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-23", "23:58");
+    const before = await snap(page);
+    check("starts on Sunday", /Sunday, Aug 23/.test(before.headline), before.headline);
+    check("starts DUE TODAY", /due today/i.test(before.remakeChip), before.remakeChip);
+    console.log("   23:58 Sun  " + before.headline + "  ·  remake " + before.remakeChip +
+      "  ·  roster " + before.rosterCount);
+
+    // Move the clock past midnight and let the page notice, exactly as it
+    // would for a tab left open overnight.
+    await page.evaluate(() => { window.__NOW += 4 * 60 * 1000; });   // 00:02 Mon
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await page.waitForFunction(() => /Monday/.test(document.getElementById("headline").innerText), null, { timeout: 5000 });
+    const after = await snap(page);
+
+    check("rolled to Monday on its own", /Monday, Aug 24/.test(after.headline), after.headline);
+    check("remake reset without a reload", /6d left/i.test(after.remakeChip), after.remakeChip);
+    check("roster picked up the new cohort", /^31 due/.test(after.rosterCount), after.rosterCount);
+    check("quota reset for the new week", /0\/20/.test(after.quota), after.quota);
+    check("still 4 non-negotiables", after.daily === 4, String(after.daily));
+    console.log("   00:02 Mon  " + after.headline + "  ·  remake " + after.remakeChip +
+      "  ·  roster " + after.rosterCount);
+    console.log("   → the page re-rolled itself with no reload.");
+    await page.screenshot({ path: "shots/rollover-monday.png", fullPage: true });
+    await ctx.close();
+  }
+
+  /* ── H. Ticking items off, and the roster draining ────────────────── */
+  section("H. Interaction: ticking through and draining the roster");
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-24");
+    const start = await snap(page);
+    await page.click("#daily .row:nth-child(1) .tick");
+    await page.click("#daily .row:nth-child(2) .tick");
+    const ticked = await snap(page);
+    check("ticks register", /2\/4 done/.test(ticked.dailyCount), ticked.dailyCount);
+
+    // Log every roster action shown, twice over, and watch the queue fall.
+    const counts = [];
+    for (let r = 0; r < 4; r++) {
+      const n = await page.evaluate(() => {
+        const b = [...document.querySelectorAll("#roster .a-do")].filter(x => x.innerText !== "logged");
+        b.forEach(x => x.click());
+        return document.getElementById("rosterCount").innerText;
+      });
+      counts.push(n);
+    }
+    const finalCount = await page.evaluate(() => document.getElementById("rosterCount").innerText);
+    check("roster drains as actions are logged", /^\d+ due/.test(finalCount) &&
+      parseInt(finalCount) < parseInt(start.rosterCount), start.rosterCount + " → " + finalCount);
+    console.log("   " + start.rosterCount + "  →  " + counts.join("  →  "));
+
+    // Persistence across a reload.
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.getElementById("headline").textContent !== "—");
+    const reloaded = await snap(page);
+    check("ticks survive a reload", /2\/4 done/.test(reloaded.dailyCount), reloaded.dailyCount);
+    check("logged follow-ups survive a reload",
+      parseInt(reloaded.rosterCount) < parseInt(start.rosterCount),
+      start.rosterCount + " → " + reloaded.rosterCount);
+    console.log("   after reload: " + reloaded.dailyCount + " · roster " + reloaded.rosterCount);
+    await ctx.close();
+  }
+
+  /* ── I. Both themes paint ─────────────────────────────────────────── */
+  section("I. Light and dark both resolve");
+  for (const scheme of ["light", "dark"]) {
+    const ctx = await browser.newContext({
+      colorScheme: scheme, timezoneId: "America/New_York", viewport: { width: 1200, height: 1000 },
+    });
+    await cutFonts(ctx);
+    await ctx.addInitScript(clockShim.replace("__SEED__", String(ms("2026-08-22"))));
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    await page.goto(FILE, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.getElementById("headline").textContent !== "—");
+    const c = await page.evaluate(() => {
+      const b = getComputedStyle(document.body);
+      const h = getComputedStyle(document.getElementById("headline"));
+      return { bg: b.backgroundColor, fg: b.color, hd: h.color };
+    });
+    const lum = s => { const m = s.match(/\d+/g).map(Number); return (m[0]*299+m[1]*587+m[2]*114)/1000; };
+    check(scheme + " body has an explicit background", c.bg !== "rgba(0, 0, 0, 0)", c.bg);
+    check(scheme + " text contrasts the ground", Math.abs(lum(c.bg) - lum(c.fg)) > 90,
+      c.bg + " vs " + c.fg);
+    check(scheme + " ground matches the scheme",
+      scheme === "dark" ? lum(c.bg) < 80 : lum(c.bg) > 180, c.bg + " lum " + lum(c.bg).toFixed(0));
+    console.log("   " + scheme.padEnd(6) + " bg " + c.bg + "   text " + c.fg);
+    await page.screenshot({ path: "shots/theme-" + scheme + ".png", fullPage: false });
+    await ctx.close();
+  }
+
+  /* ── J. No horizontal overflow at phone width ─────────────────────── */
+  section("J. Narrow viewport");
+  {
+    const ctx = await browser.newContext({ viewport: { width: 380, height: 900 }, timezoneId: "America/New_York" });
+    await cutFonts(ctx);
+    await ctx.addInitScript(clockShim.replace("__SEED__", String(ms("2026-08-24"))));
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    await page.goto(FILE, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.getElementById("headline").textContent !== "—");
+    const o = await page.evaluate(() => ({
+      doc: document.documentElement.scrollWidth, win: window.innerWidth,
+    }));
+    check("body does not scroll sideways at 380px", o.doc <= o.win + 1, o.doc + " > " + o.win);
+    console.log("   scrollWidth " + o.doc + " vs viewport " + o.win);
+    await page.screenshot({ path: "shots/narrow.png", fullPage: true });
+    await ctx.close();
+  }
+
+  await browser.close();
+
+  console.log("\n" + "─".repeat(64));
+  if (fail) {
+    console.log(`\x1b[31mFAILED\x1b[0m  ${pass} passed, ${fail} failed`);
+    failures.forEach(f => console.log("   ✗ " + f));
+    process.exit(1);
+  } else {
+    console.log(`\x1b[32mALL PASSED\x1b[0m  ${pass} browser assertions`);
+  }
+})();
