@@ -58,9 +58,11 @@ console.log(`   Rollover: week ${sun.weekOf} (due ${sun.dueDate}, DUE TODAY)` +
 
 /* ── 3. Project steps land on exactly their own date ─────────────────── */
 section("3. Each project step appears only on its own date");
+// Held projects deliberately produce no daily step — section 9 covers them.
 const allSteps = [];
-E.DATA.projects.forEach(p => p.steps.forEach(s =>
+E.DATA.projects.filter(p => !p.onHold).forEach(p => p.steps.forEach(s =>
   allSteps.push({ project: p.name, id: p.id, date: s.date, text: s.text })));
+const heldIds = E.DATA.projects.filter(p => p.onHold).map(p => p.id);
 
 allSteps.forEach(s => {
   const onDay = E.buildDay(s.date).steps;
@@ -74,7 +76,8 @@ allSteps.forEach(s => {
   check(`${s.date} step absent the day after`,
     !dayAfter.some(x => x.text === s.text));
 });
-console.log(`   ${allSteps.length} steps across ${E.DATA.projects.length} projects, each on exactly one day.`);
+console.log(`   ${allSteps.length} steps across ${E.DATA.projects.length - heldIds.length} active projects, each on exactly one day.` +
+  (heldIds.length ? `  (${heldIds.length} held: ${heldIds.join(", ")})` : ""));
 
 section("   Per-day step load (must stay finishable in one sitting)");
 days.forEach(d => {
@@ -153,22 +156,41 @@ section("6. Staleness / conflict warnings");
 const d22 = E.buildDay("2026-08-22");
 check("Aug 22 has no snapshot-age warning (snapshot is today)",
   !d22.warnings.some(w => w.id === "snapshot-age"));
+// Snapshot is 2026-08-23, so Aug 25 is 2 days old (medium) and Aug 26 is 3 (high).
 const d25 = E.buildDay("2026-08-25");
 const age = d25.warnings.find(w => w.id === "snapshot-age");
-check("Aug 25 warns the sweep is 3 days old", !!age && age.level === "high",
+check("Aug 25 warns the sweep is 2 days old", !!age && age.level === "medium",
   age ? age.level : "missing");
+const age26 = E.buildDay("2026-08-26").warnings.find(w => w.id === "snapshot-age");
+check("Aug 26 escalates the stale sweep to high", !!age26 && age26.level === "high",
+  age26 ? age26.level : "missing");
 check("Live mode suppresses the snapshot-age warning",
   !E.buildDay("2026-08-25", { live: true }).warnings.some(w => w.id === "snapshot-age"));
 
-// RSVP escalation for the Aug 27 Brenna invite
-const rsvpLevel = d => {
-  const w = E.buildDay(d).warnings.find(x => x.id.startsWith("rsvp-2026-08-27"));
-  return w ? w.level : null;
-};
-check("Aug 22 Brenna RSVP is medium (5 days out)", rsvpLevel("2026-08-22") === "medium", String(rsvpLevel("2026-08-22")));
-check("Aug 25 Brenna RSVP escalates to high (2 days out)", rsvpLevel("2026-08-25") === "high", String(rsvpLevel("2026-08-25")));
-check("Aug 28 Brenna RSVP has passed and is gone", rsvpLevel("2026-08-28") === null, String(rsvpLevel("2026-08-28")));
-console.log(`   Brenna RSVP: Aug 22 ${rsvpLevel("2026-08-22")} → Aug 25 ${rsvpLevel("2026-08-25")} → Aug 28 ${rsvpLevel("2026-08-28")}`);
+// Both invites have since been answered, so nothing should nag about them.
+const anyRsvp = d => E.buildDay(d).warnings.filter(x => x.id.startsWith("rsvp-")).length;
+check("no RSVP nag once the invites are answered", anyRsvp("2026-08-23") === 0,
+  String(anyRsvp("2026-08-23")));
+check("still none later in the week", anyRsvp("2026-08-26") === 0, String(anyRsvp("2026-08-26")));
+console.log(`   Both invites answered — 0 RSVP warnings on Aug 23 and Aug 26.`);
+
+// The escalation logic itself still needs cover, so drive it with a temporary
+// unanswered invite and put the calendar back afterwards.
+{
+  const saved = E.DATA.calendar.slice();
+  E.DATA.calendar.push({ date: "2026-08-30", time: "4:00pm", title: "TEST invite", rsvp: "needsAction" });
+  const lvl = d => {
+    const w = E.buildDay(d).warnings.find(x => x.id.startsWith("rsvp-2026-08-30"));
+    return w ? w.level : null;
+  };
+  check("an unanswered invite 5 days out is medium", lvl("2026-08-25") === "medium", String(lvl("2026-08-25")));
+  check("it escalates to high at 2 days out", lvl("2026-08-28") === "high", String(lvl("2026-08-28")));
+  check("and disappears once the event has passed", lvl("2026-08-31") === null, String(lvl("2026-08-31")));
+  E.DATA.calendar.length = 0; saved.forEach(e => E.DATA.calendar.push(e));
+  check("calendar restored after the probe",
+    !E.DATA.calendar.some(e => e.title === "TEST invite"));
+  console.log(`   Escalation still works: 5d medium → 2d high → past, gone.`);
+}
 
 // Ticket conflict disappears once the show is past
 check("LAIVY conflict shows Aug 22", d22.warnings.some(w => w.id === "conflict-2026-08-23"));
@@ -313,6 +335,62 @@ section("8. Reading new action items out of a Dennis recap");
     E.parseActionItems("Hi Milan, great session. Dennis").length === 0);
   check("a recap with only Dennis's items yields nothing for Milan",
     E.parseActionItems("*Dennis' Action Items: *\n   - *Send* the handbook\n").length === 0);
+}
+
+/* ── 9. Projects on hold ─────────────────────────────────────────────── */
+section("9. A held project asks for nothing but does not disappear");
+{
+  const held = E.heldProjects("2026-08-23");
+  check("schoolhouse is the held project", held.length === 1 && held[0].id === "schoolhouse",
+    JSON.stringify(held.map(h => h.id)));
+  check("it records who it is waiting on", held[0].waitingOn === "Dennis", held[0].waitingOn);
+
+  // No daily step, on any date, for as long as it is held.
+  const heldSteps = [];
+  for (let i = 0; i < 20; i++) {
+    const d = addDays("2026-08-22", i);
+    E.buildDay(d).steps.forEach(s => { if (s.projectId === "schoolhouse") heldSteps.push(d); });
+  }
+  check("no schoolhouse step appears on any day while held", heldSteps.length === 0,
+    heldSteps.join(", "));
+
+  // Its steps are still on the ladder, so the work is not lost.
+  const lad = E.ladder("2026-08-23");
+  const sh = lad.find(p => p.id === "schoolhouse");
+  check("schoolhouse is still on the ladder", !!sh);
+  check("its 5 steps are still written down", sh.steps.length === 5, String(sh.steps.length));
+  check("the ladder marks it held", !!sh.onHold && sh.onHold.waitingOn === "Dennis");
+
+  // Other projects are untouched.
+  const otherSteps = E.buildDay("2026-08-25").steps.map(s => s.projectId);
+  check("other projects still produce steps", otherSteps.length > 0, JSON.stringify(otherSteps));
+  check("schoolhouse is not among them", !otherSteps.includes("schoolhouse"));
+
+  // It is visible as a warning, and escalates if Dennis never answers.
+  const lvl = d => {
+    const w = E.buildDay(d).warnings.find(x => x.id === "hold-schoolhouse");
+    return w ? w.level : null;
+  };
+  check("held project is flagged from day one", lvl("2026-08-23") === "low", String(lvl("2026-08-23")));
+  check("still low after 3 days", lvl("2026-08-26") === "low", String(lvl("2026-08-26")));
+  check("escalates to medium after 4 days of silence", lvl("2026-08-27") === "medium",
+    String(lvl("2026-08-27")));
+  check("stays escalated", lvl("2026-09-05") === "medium", String(lvl("2026-09-05")));
+  const w = E.buildDay("2026-08-29").warnings.find(x => x.id === "hold-schoolhouse");
+  check("the nudge says how long it has been", /6 days with no answer/.test(w.body), w.body);
+  console.log(`   Aug 23 ${lvl("2026-08-23")} → Aug 26 ${lvl("2026-08-26")} → Aug 27 ${lvl("2026-08-27")} (chase it)`);
+
+  // The day gets lighter, not heavier.
+  const load = d => E.buildDay(d).estimatedMinutes;
+  console.log(`   Aug 23 load ${(load("2026-08-23")/60).toFixed(1)}h · Aug 25 ${(load("2026-08-25")/60).toFixed(1)}h · Aug 28 ${(load("2026-08-28")/60).toFixed(1)}h`);
+  check("held work is not counted in the day's estimate",
+    load("2026-08-25") < 4.4 * 60, String(load("2026-08-25")));
+
+  // A recap mentioning Schoolhouse must still map to it, not spawn a duplicate.
+  const cls = E.classifyActionItems(["Get certified on Schoolhouse — complete LEADS training"]);
+  check("a new Schoolhouse action item still maps to the held project",
+    cls.known.length === 1 && cls.known[0].project === "schoolhouse",
+    JSON.stringify(cls));
 }
 
 /* ── result ──────────────────────────────────────────────────────────── */

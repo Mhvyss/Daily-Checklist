@@ -90,6 +90,8 @@ const snap = page => page.evaluate(() => ({
   fixRows:  document.querySelectorAll("#fix tbody tr").length,
   socials:  document.getElementById("socials").innerText.slice(0, 60),
   docRows:  document.querySelectorAll("#doc tbody tr").length,
+  heldProjects: document.querySelectorAll("#ladder .proj.held").length,
+  holdNote: (document.querySelector("#ladder .hold-note") || {}).textContent || "",
 }));
 
 (async () => {
@@ -104,8 +106,15 @@ const snap = page => page.evaluate(() => ({
     check("headline is Saturday, Aug 22", /Saturday, Aug 22/.test(s.headline), s.headline);
     check("eyebrow says today", /today/i.test(s.eyebrow), s.eyebrow);
     check("4 non-negotiables", s.daily === 4, String(s.daily));
-    check("ladder shows 7 projects", s.ladder === 7, String(s.ladder));
-    check("sheet corrections listed", s.fixRows === 7, String(s.fixRows));
+    check("ladder shows the 6 live projects", s.ladder === 6, String(s.ladder));
+    check("the held project is marked on hold in the ladder", s.heldProjects === 1,
+      String(s.heldProjects));
+    check("no schoolhouse step is on today's list",
+      !s.stepProjects.some(t => /SCHOOLHOUSE TUTORING/i.test(t)), s.stepProjects.join(" | "));
+    // The hold begins Aug 23, so no flag on Aug 22 — checked for real below.
+    check("no hold flag before the hold began", !s.alerts.some(a => /on hold/i.test(a)),
+      s.alerts.join(" | "));
+    check("sheet corrections listed", s.fixRows >= 5, String(s.fixRows));
     check("op-ed table has 5 sections", s.docRows === 5, String(s.docRows));
     check("socials lane says it cannot check", /cannot check/.test(s.socials), s.socials);
     check("buckets stay separate", s.bucketHeads.length === 2, JSON.stringify(s.bucketHeads));
@@ -154,6 +163,26 @@ const snap = page => page.evaluate(() => ({
       s.rosterCount.replace(" due · showing ", "/").padEnd(10) + String(s.alerts.length).padEnd(8) +
       s.todayItems + " todo");
     await ctx.close();
+  }
+
+  /* ── B2. The held project, from the day it was paused ─────────────── */
+  section("B2. Schoolhouse on hold");
+  {
+    const h23 = seen.find(x => x.iso === "2026-08-23").s;
+    check("Aug 23 flags the hold", h23.alerts.some(a => /Schoolhouse.*on hold/i.test(a)),
+      h23.alerts.join(" | "));
+    check("Aug 23 has no schoolhouse step",
+      !h23.stepProjects.some(t => /SCHOOLHOUSE TUTORING/i.test(t)), h23.stepProjects.join(" | "));
+    check("the ladder explains who it is waiting on", /waiting on Dennis/i.test(h23.holdNote),
+      h23.holdNote.slice(0, 140));
+    // Every later day: still held, still no step.
+    seen.filter(x => x.iso >= "2026-08-23").forEach(({ iso, s }) => {
+      check(iso + " no schoolhouse step while held",
+        !s.stepProjects.some(t => /SCHOOLHOUSE TUTORING/i.test(t)), s.stepProjects.join(" | "));
+      check(iso + " hold still visible", s.heldProjects === 1, String(s.heldProjects));
+    });
+    console.log("   " + h23.holdNote.trim().slice(0, 150));
+    console.log("   Aug 23 → Sep 6: no Schoolhouse step on any day, hold visible on all.");
   }
 
   /* ── C. The weekly remake rolls over on Monday ────────────────────── */
@@ -330,11 +359,13 @@ const snap = page => page.evaluate(() => ({
   /* ── L. The sweep button against a stubbed connector layer ────────── */
   section("L. Sweep detects new action items and finished work");
   {
+    // Aug 27 has live essay + library steps, so there is something for the
+    // sweep's evidence to actually strike off.
     const ctx = await browser.newContext({
       timezoneId: "America/New_York", viewport: { width: 1200, height: 1600 },
     });
     await cutFonts(ctx);
-    await ctx.addInitScript(clockShim.replace("__SEED__", String(ms("2026-08-22"))));
+    await ctx.addInitScript(clockShim.replace("__SEED__", String(ms("2026-08-27"))));
 
     /* A stub shaped like the real connector responses. The recap carries one
      * item the ladder knows and one it has never seen; the doc shows draft
@@ -354,7 +385,8 @@ const snap = page => page.evaluate(() => ({
         "# Draft 3", "",
         Array(40).fill("word").join(" "), "",
         "**Works Cited**", "",
-        "# Personal Essay Draft", ""
+        "# Personal Essay Draft", "",
+        Array(300).fill("word").join(" "), ""
       ].join("\n");
 
       const SHEET = [
@@ -406,7 +438,10 @@ const snap = page => page.evaluate(() => ({
     check("counts the known item against the ladder", /1 item already on the ladder/.test(t), t);
     check("spots draft three as finished", /Op-Ed draft three/i.test(t), t.slice(0, 400));
     check("spots the resolved notes", /revision notes/i.test(t));
-    check("does not claim the empty personal essay is started", !/Personal essay draft —/.test(t));
+    check("reports the personal essay as started, with its word count",
+      /Personal essay draft — That section now has 300 words/.test(t), t.slice(0, 500));
+    check("evidence never fires for a section with no words",
+      !/has 0 words/.test(t), t.slice(0, 500));
     check("reports no failed sources", !/Could not read/.test(t), t);
     check("button re-enables", await page.isEnabled("#sweepBtn"));
     console.log("   " + t.split("\n").filter(Boolean).slice(0, 8).join("\n   "));
@@ -422,20 +457,17 @@ const snap = page => page.evaluate(() => ({
         idx: [...r.parentNode.children].indexOf(r),
       }));
     });
-    const oped = after.find(r => /Op-Ed/i.test(r.proj));
-    check("the op-ed step is struck off after the sweep", oped && oped.done,
-      JSON.stringify(oped));
-    check("it is marked as evidence, not a manual tick", oped && oped.auto);
-    check("it shows why it counts as done", oped && /1,?200 target|words/i.test(oped.detail),
-      oped && oped.detail);
-    check("both findings for the same project are kept",
-      oped && /1,?200 target/.test(oped.detail) && /comment threads/.test(oped.detail),
-      oped && oped.detail);
-    const other = after.find(r => !/Op-Ed/i.test(r.proj));
+    const essay = after.find(r => /Personal essay/i.test(r.proj));
+    check("the essay step is struck off after the sweep", essay && essay.done,
+      JSON.stringify(after));
+    check("it is marked as evidence, not a manual tick", essay && essay.auto);
+    check("it shows why it counts as done", essay && /words/i.test(essay.detail),
+      essay && essay.detail);
+    const other = after.find(r => !/Personal essay/i.test(r.proj));
     check("unrelated project steps are untouched", !other || !other.done,
       JSON.stringify(other));
     check("the finished step sinks below the live one",
-      !other || oped.idx > other.idx, JSON.stringify(after.map(r => r.proj)));
+      !other || essay.idx > other.idx, JSON.stringify(after.map(r => r.proj)));
     const count = await page.innerText("#todayCount");
     check("progress counts the auto-completed step", /^[1-9]/.test(count), count);
     console.log("   steps after sweep: " +

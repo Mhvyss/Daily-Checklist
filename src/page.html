@@ -247,6 +247,11 @@ a.rlink .row-t{display:block;} a.rlink .row-d{display:block;} a.rlink .cat{displ
 .rung.now .rung-d{color:var(--accent); font-weight:600;}
 .rung-t{flex:1; font-size:13px; min-width:0;}
 .rung-m{flex:none; font-family:"IBM Plex Mono",monospace; font-size:10.5px; color:var(--text-3);}
+.proj.held{border-color:var(--warn);}
+.proj.held .proj-head{background:var(--warn-wash);}
+.hold-note{font-size:12.5px; color:var(--text-2); margin-top:7px; padding-top:7px;
+  border-top:1px solid var(--line); max-width:74ch;}
+.hold-note b{color:var(--warn);}
 
 /* ── plain tables / lists ─────────────────────────────────────────────── */
 .tbl-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius);}
@@ -502,17 +507,27 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
     /* ladder */
     var lad = E.ladder(viewDate);
     el("ladder").innerHTML = lad.map(function(p){
-      return '<div class="proj"><div class="proj-head"><h3>'+esc(p.name)+'</h3>'+
+      var held = p.onHold;
+      var waited = held ? U.daysBetween(held.since, viewDate) : 0;
+      return '<div class="proj'+(held?" held":"")+'"><div class="proj-head"><h3>'+esc(p.name)+
+        (held?' <span class="chip warn">on hold</span>':'')+'</h3>'+
         '<div class="dl">due '+esc(U.shortDate(p.deadline))+' — '+esc(p.deadlineLabel)+'</div>'+
-        '<div class="why">'+esc(p.why)+'</div></div>'+
+        '<div class="why">'+esc(p.why)+'</div>'+
+        (held
+          ? '<div class="hold-note"><b>Paused '+esc(U.shortDate(held.since))+', waiting on '+
+            esc(held.waitingOn)+(waited>0?' — '+waited+' day'+(waited===1?'':'s')+' so far':'')+'.</b> '+
+            esc(held.reason)+' Nothing below is on your daily list until that is answered.</div>'
+          : '')+
+        '</div>'+
         p.steps.map(function(s){
-          return '<div class="rung'+(s.today?" now":s.past?" past":"")+'">'+
-            '<span class="rung-d">'+esc(s.pretty)+'</span>'+
+          return '<div class="rung'+(held?" past":s.today?" now":s.past?" past":"")+'">'+
+            '<span class="rung-d">'+esc(held ? "on hold" : s.pretty)+'</span>'+
             '<span class="rung-t">'+esc(s.text)+'</span>'+
             '<span class="rung-m">'+s.mins+'m</span></div>';
         }).join("")+'</div>';
     }).join("");
-    el("ladderCount").textContent = lad.length+" projects";
+    var heldN = lad.filter(function(p){ return p.onHold; }).length;
+    el("ladderCount").textContent = lad.length+" projects"+(heldN?" · "+heldN+" on hold":"");
 
     /* op-ed doc */
     var D = live.doc || E.DATA.doc;
