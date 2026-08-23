@@ -246,6 +246,75 @@ days.forEach(d => {
 });
 console.log("   Repeated calls for the same date return byte-identical output.");
 
+/* ── 8. Recap drift detection ────────────────────────────────────────── */
+section("8. Reading new action items out of a Dennis recap");
+{
+  const real = `Hi Milan,
+
+*Milan's Action Items: *
+
+   - *Confirm* your PSAT date with your school administration
+   - *Complete* a benchmark PSAT practice test so I can pair you with the
+   right tutor
+   - *Reach out t*o Muhlenberg Library to follow up on the fireside chat
+   application process
+   - *Draft *an outline for the children's book presentation
+   - *Get certified* on Schoolhouse — complete LEADS training and the
+   course challenge for Algebra 1 and Geometry
+   - *Work with* Brenna to cut draft two down to ~1,200 words in a new
+   draft three (keep the longer version intact)
+   - *Start *your personal essay draft, branching off from the op-ed
+   material
+
+*Dennis' Action Items: *
+
+   - *Generate* your ScoreSmart account and send login details
+   - *Pair you* with a PSAT tutor (likely Prescott) once benchmark results
+   are in
+`;
+  const items = E.parseActionItems(real);
+  check("finds all 7 of Milan's items", items.length === 7, String(items.length));
+  check("does not leak Dennis's items",
+    !items.some(t => /ScoreSmart account|Pair you/.test(t)), items.join(" | "));
+  check("rejoins bullets wrapped across lines",
+    items.some(t => /practice test so I can pair you with the right tutor/.test(t)));
+
+  const cls = E.classifyActionItems(items);
+  check("every current item maps to a planned project", cls.unknown.length === 0,
+    cls.unknown.map(u => u.text).join(" | "));
+  check("all 6 distinct projects are covered",
+    new Set(cls.known.map(k => k.project)).size === 6,
+    [...new Set(cls.known.map(k => k.project))].join(","));
+  check("personal essay maps to essay, not op-ed",
+    cls.known.some(k => k.project === "essay" && /personal essay/i.test(k.text)),
+    JSON.stringify(cls.known.filter(k => /personal essay/i.test(k.text))));
+  console.log(`   Real 8/20 recap → ${items.length} items, all ${new Set(cls.known.map(k=>k.project)).size} projects matched, 0 unrecognised.`);
+
+  // A future recap carrying work the ladder has never seen.
+  const future = `*Milan's Action Items: *
+
+   - *Register* for the Regeneron science competition before the October
+   deadline
+   - *Confirm* your PSAT date with your school administration
+   - *Book* a campus tour at Columbia for the fall
+
+*Dennis' Action Items: *
+   - *Send* the Regeneron handbook
+`;
+  const f = E.classifyActionItems(E.parseActionItems(future));
+  check("future recap flags 2 unseen items", f.unknown.length === 2,
+    f.unknown.map(u => u.text).join(" | "));
+  check("future recap still recognises the known one", f.known.length === 1);
+  console.log(`   Future recap → 1 known, 2 new: ${f.unknown.map(u => u.text.slice(0, 34)).join(" / ")}`);
+
+  check("empty body is safe", E.parseActionItems("").length === 0);
+  check("null body is safe", E.parseActionItems(null).length === 0);
+  check("body with no action block is safe",
+    E.parseActionItems("Hi Milan, great session. Dennis").length === 0);
+  check("a recap with only Dennis's items yields nothing for Milan",
+    E.parseActionItems("*Dennis' Action Items: *\n   - *Send* the handbook\n").length === 0);
+}
+
 /* ── result ──────────────────────────────────────────────────────────── */
 console.log("\n" + "─".repeat(64));
 if (fail) {

@@ -156,6 +156,12 @@ section{margin-bottom:34px;}
   letter-spacing:.1em; text-transform:uppercase; color:var(--text-3); margin-bottom:1px;}
 .titem[data-cat="step"] .cat{color:var(--accent);}
 .titem[data-cat="rsvp"] .cat,.titem[data-cat="inbox"] .cat{color:var(--warn);}
+.titem.auto{background:var(--good-wash);}
+.titem.auto .row-main{opacity:.75; text-decoration:none;}
+.titem.auto .row-t{text-decoration:line-through; text-decoration-thickness:1px;}
+.titem.auto .row-d{color:var(--good); font-style:italic;}
+.titem.auto .tick{background:var(--good); border-color:var(--good);}
+.titem.auto .tick svg{opacity:1;}
 a.rlink{text-decoration:none; color:inherit;}
 a.rlink:hover{background:var(--surface-2);}
 a.rlink .tick{border-color:var(--line); background:transparent;}
@@ -253,6 +259,12 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
 
 .panel{border:1px solid var(--line); border-radius:var(--radius); background:var(--surface); padding:14px 16px;}
 .panel.flag{border-color:var(--warn); background:var(--warn-wash);}
+.panel.done-panel{border-color:var(--good); background:var(--good-wash);}
+.panel.err-panel{border-color:var(--crit); background:var(--crit-wash);}
+.btn.sweep{padding:5px 11px; font-size:11.5px; font-family:"IBM Plex Mono",monospace;
+  letter-spacing:.04em; text-transform:uppercase; border-color:var(--accent); color:var(--accent);}
+.btn.sweep:hover{background:var(--accent-wash);}
+.btn.sweep:disabled{opacity:.55; cursor:default; border-color:var(--line-strong); color:var(--text-3);}
 .panel h3{font-size:14px; font-weight:700; margin-bottom:5px; letter-spacing:-.01em;}
 .panel p{margin:0 0 8px; font-size:13px; color:var(--text-2); max-width:70ch;}
 .panel p:last-child{margin-bottom:0;}
@@ -284,10 +296,17 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
       </div>
       <div class="load mono" id="load"></div>
       <div class="sources" id="sources"></div>
+      <button class="btn sweep" id="sweepBtn" type="button">Sweep everything now</button>
     </div>
   </header>
 
   <div class="alerts" id="alerts"></div>
+
+  <section id="s-sweep" class="hide">
+    <div class="sec-head"><h2>Last sweep</h2><span class="rule"></span>
+      <span class="count mono" id="sweepAt"></span></div>
+    <div id="sweep"></div>
+  </section>
 
   <section id="s-today">
     <div class="sec-head"><h2>Do today</h2><span class="rule"></span>
@@ -357,11 +376,12 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
 
   /* ---------------------------------------------------------- local state */
   var LS = "milan-daysheet-v1";
-  var store = { checks:{}, followUpSent:{}, nudged:{} };
+  var store = { checks:{}, followUpSent:{}, nudged:{}, satisfied:{} };
   try{
     var raw = localStorage.getItem(LS);
     if(raw){ var p = JSON.parse(raw);
-      store.checks = p.checks||{}; store.followUpSent = p.followUpSent||{}; store.nudged = p.nudged||{}; }
+      store.checks = p.checks||{}; store.followUpSent = p.followUpSent||{};
+      store.nudged = p.nudged||{}; store.satisfied = p.satisfied||{}; }
   }catch(e){ /* private window or blocked storage — run without persistence */ }
   function save(){ try{ localStorage.setItem(LS, JSON.stringify(store)); }catch(e){} }
 
@@ -383,7 +403,8 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
 
   /* ------------------------------------------------------------- rendering */
   function render(){
-    var opts = { live: !!(live.calendar||live.roster), overrides:{ followUpSent:store.followUpSent, nudged:store.nudged } };
+    var opts = { live: !!(live.calendar||live.roster), satisfied: store.satisfied,
+                 overrides:{ followUpSent:store.followUpSent, nudged:store.nudged } };
     var day = E.buildDay(viewDate, opts);
     var isToday = viewDate === localToday();
 
@@ -514,6 +535,8 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
       return '<tr><td><b>'+esc(c.row)+'</b></td><td>'+esc(c.change)+'</td></tr>'; }).join("");
     el("fixCount").textContent = E.DATA.sheetCorrections.length+" rows";
 
+    renderSweep();
+
     /* footer */
     el("foot").innerHTML =
       'Rebuilt for '+esc(viewDate)+' every time this page opens. Snapshot taken '+esc(E.DATA.snapshot)+
@@ -559,14 +582,19 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
         (w.status==="due-today"?"due today":w.daysLeft+"d left")+'</span>',
       side:w.mins+"m" });
 
-    /* Today's rung on each project. */
+    /* Today's rung on each project. A step the sources show is already
+     * finished drops to the bottom, marked with the evidence, instead of
+     * sitting there asking for work you have done. */
     day.steps.forEach(function(s){
       out.push({ key:viewDate+"|st|"+s.projectId, cat:"step", catLabel:s.project,
-        prio: s.daysToDeadline<=1 ? 2 : 4,
+        prio: s.satisfied ? 9 : s.daysToDeadline<=1 ? 2 : 4,
+        satisfied: s.satisfied, satisfiedWhy: s.satisfiedWhy,
         title:s.text,
-        detail:"Step "+s.stepIndex+" of "+s.stepCount+" · "+s.deadlineLabel,
-        chip:'<span class="chip '+(s.daysToDeadline<=1?"crit":s.daysToDeadline<=3?"warn":"")+'">'+
-          s.daysToDeadline+'d</span>',
+        detail: s.satisfied ? s.satisfiedWhy
+                            : "Step "+s.stepIndex+" of "+s.stepCount+" · "+s.deadlineLabel,
+        chip: s.satisfied ? '<span class="chip good">already done</span>'
+              : '<span class="chip '+(s.daysToDeadline<=1?"crit":s.daysToDeadline<=3?"warn":"")+'">'+
+                s.daysToDeadline+'d</span>',
         side:s.mins+"m" });
     });
 
@@ -582,11 +610,11 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
 
   function renderToday(day){
     var items = todayItems(day);
-    var doneN = items.filter(function(i){ return !!store.checks[i.key]; }).length;
+    var doneN = items.filter(function(i){ return !!store.checks[i.key] || i.satisfied; }).length;
 
     var html = items.map(function(i){
-      var done = !!store.checks[i.key];
-      return '<div class="row titem'+(done?" done":"")+'" data-cat="'+i.cat+'">'+
+      var done = !!store.checks[i.key] || i.satisfied;
+      return '<div class="row titem'+(done?" done":"")+(i.satisfied?" auto":"")+'" data-cat="'+i.cat+'">'+
         '<button class="tick" data-k="'+esc(i.key)+'" aria-pressed="'+done+'" aria-label="Mark done">'+TICK+'</button>'+
         '<div class="row-main"><div class="cat">'+esc(i.catLabel)+'</div>'+
         '<div class="row-t">'+esc(i.title)+'</div>'+
@@ -834,6 +862,162 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
     }catch(e){ setSrc(server,"off",""); }
   }
 
+  /* ------------------------------------------------------------ full sweep */
+  /* Everything the page can reach in one pass, plus a diff against what the
+   * ladder already knows. This is the answer to "did anything change?" —
+   * it cannot re-plan (that needs Claude), but it will not let drift sit
+   * silently either. */
+  var sweep = { at:null, running:false, recap:null, newItems:[], knownItems:[],
+                doc:null, doneEvidence:[], errors:[] };
+
+  function sweepNow(){
+    if(sweep.running) return;
+    if(!mcp){
+      sweep.errors = [{ where:"Live data", msg:"Live connectors are off in this view, so nothing can be re-read." }];
+      sweep.at = new Date(); renderSweep(); return;
+    }
+    sweep.running = true; sweep.errors = []; sweep.doneEvidence = [];
+    el("sweepBtn").textContent = "Sweeping…"; el("sweepBtn").disabled = true;
+
+    var jobs = [
+      /* newest advisor recap → action items */
+      mcp.callTool("Gmail","search_threads",
+        { query:'from:dennis.oussenko@atomicmind.com subject:"Meeting Recap"', pageSize:5 },
+        { cache:{ refresh:true } })
+        .then(function(res){
+          var th = (res.payload && res.payload.threads) || [];
+          if(!th.length) throw { code:"tool_error", message:"No recap threads found." };
+          return mcp.callTool("Gmail","get_thread",
+            { threadId: th[0].id, messageFormat:"PLAIN_TEXT" }, { cache:{ refresh:true } });
+        })
+        .then(function(res){
+          var msgs = (res.payload && res.payload.messages) || [];
+          var recap = null;
+          msgs.forEach(function(m){
+            if(/dennis\.oussenko/i.test(m.sender||"") && /Action Items/i.test(m.plaintextBody||"")) recap = m;
+          });
+          if(!recap) throw { code:"tool_error", message:"That thread carried no action-item list." };
+          var items = E.parseActionItems(recap.plaintextBody);
+          var cls = E.classifyActionItems(items);
+          sweep.recap = { subject: recap.subject, date: (recap.date||"").slice(0,10) };
+          sweep.knownItems = cls.known; sweep.newItems = cls.unknown;
+        })
+        .catch(function(e){ sweep.errors.push({ where:"Gmail — advisor recap", msg:describe(e,"Gmail") }); }),
+
+      /* the shared doc → live word counts and open notes */
+      mcp.callTool("Google Drive","read_file_content",
+        { fileId: E.DATA.doc.fileId, includeComments:true }, { cache:{ refresh:true } })
+        .then(function(res){
+          var p = res.payload || {};
+          if(!p.fileContent) throw { code:"tool_error", message:"The doc came back empty." };
+          var counted = countDrafts(p.fileContent);
+          var open = ((p.commentThreads)||[]).filter(function(t){ return t.status==="OPEN"; });
+          counted.openNotes = open.map(function(t){
+            return (t.headPost && t.headPost.content) || "(note)"; });
+          live.doc = counted; sweep.doc = counted;
+
+          /* Evidence that planned work is already finished. */
+          var d3 = counted.drafts.filter(function(d){ return /Draft 3/i.test(d.name); })[0];
+          if(d3 && d3.words > 0 && d3.words <= 1200){
+            sweep.doneEvidence.push({ project:"oped",
+              what:"Op-Ed draft three", why:"Draft 3 is in the doc at "+d3.words.toLocaleString()+
+              " words, inside the ~1,200 target. The cut Dennis asked for is done." });
+          }
+          var pe = counted.drafts.filter(function(d){ return /Personal Essay/i.test(d.name); })[0];
+          if(pe && pe.words > 0){
+            sweep.doneEvidence.push({ project:"essay",
+              what:"Personal essay draft", why:"That section now has "+pe.words.toLocaleString()+
+              " words, so it is no longer unstarted." });
+          }
+          if(counted.openNotes.length === 0){
+            sweep.doneEvidence.push({ project:"oped",
+              what:"Op-Ed revision notes", why:"No open comment threads remain in the doc." });
+          }
+        })
+        .catch(function(e){ sweep.errors.push({ where:"Google Drive — Op-Ed doc", msg:describe(e,"Google Drive") }); }),
+
+      /* roster sheet */
+      mcp.callTool("Google Drive","read_file_content",
+        { fileId: E.DATA.rosterFileId }, { cache:{ refresh:true } })
+        .then(function(res){
+          var p = res.payload || {};
+          if(!p.fileContent) throw { code:"tool_error", message:"The sheet came back empty." };
+          applyRosterSheet(p.fileContent); setSrc("Google Drive","live","Swept just now");
+        })
+        .catch(function(e){ sweep.errors.push({ where:"Google Drive — roster sheet", msg:describe(e,"Google Drive") }); }),
+
+      /* calendar */
+      mcp.callTool("Google Calendar","list_events",
+        { startTime: viewDate+"T00:00:00-04:00", endTime: U.addDays(viewDate,14)+"T23:59:59-04:00",
+          timeZone: E.DATA.timezone, orderBy:"startTime", pageSize:50 }, { cache:{ refresh:true } })
+        .then(function(res){ applyCalendar(res.payload); setSrc("Google Calendar","live","Swept just now"); })
+        .catch(function(e){ sweep.errors.push({ where:"Google Calendar", msg:describe(e,"Google Calendar") }); })
+    ];
+
+    Promise.all(jobs).then(function(){
+      /* Stop asking for work the sources show is finished. Recomputed from
+       * evidence each sweep, so it clears again if the evidence goes away. */
+      store.satisfied = {};
+      sweep.doneEvidence.forEach(function(d){
+        if(!d.project) return;
+        /* Several findings can point at the same project — keep them all,
+         * so the row says everything the sources actually showed. */
+        store.satisfied[d.project] = store.satisfied[d.project]
+          ? store.satisfied[d.project] + " " + d.why : d.why;
+      });
+      save();
+      sweep.running = false; sweep.at = new Date();
+      el("sweepBtn").textContent = "Sweep everything now"; el("sweepBtn").disabled = false;
+      render();
+    });
+  }
+
+  function renderSweep(){
+    var s = el("s-sweep");
+    if(!sweep.at){ s.classList.add("hide"); return; }
+    s.classList.remove("hide");
+    el("sweepAt").textContent = sweep.at.toLocaleTimeString();
+    var h = "";
+
+    if(sweep.newItems.length){
+      h += '<div class="panel flag" style="margin-bottom:10px"><h3>'+sweep.newItems.length+
+        ' action item'+(sweep.newItems.length>1?'s':'')+' in Dennis\'s latest recap that this planner has never seen</h3>'+
+        '<p>These matched none of the projects on the ladder, so there is no daily step for them yet. '+
+        'Ask Claude to re-plan and they will be split into steps like the rest.</p><ul>'+
+        sweep.newItems.map(function(i){ return '<li><b>'+esc(i.text)+'</b></li>'; }).join("")+'</ul></div>';
+    }
+
+    if(sweep.doneEvidence.length){
+      h += '<div class="panel done-panel" style="margin-bottom:10px"><h3>Already done, going by the sources</h3><ul>'+
+        sweep.doneEvidence.map(function(d){
+          return '<li><b>'+esc(d.what)+'</b> — '+esc(d.why)+'</li>'; }).join("")+
+        '</ul></div>';
+    }
+
+    var okBits = [];
+    if(sweep.recap) okBits.push('Read “'+sweep.recap.subject+'” ('+sweep.recap.date+') — '+
+      sweep.knownItems.length+' item'+(sweep.knownItems.length===1?'':'s')+' already on the ladder');
+    if(sweep.doc) okBits.push('Counted '+sweep.doc.drafts.length+' draft sections and '+
+      sweep.doc.openNotes.length+' open note'+(sweep.doc.openNotes.length===1?'':'s'));
+    if(!sweep.newItems.length && sweep.recap) okBits.push('No unplanned action items');
+    if(okBits.length){
+      h += '<div class="panel" style="margin-bottom:10px"><h3>Checked and unchanged</h3><ul>'+
+        okBits.map(function(b){ return '<li>'+esc(b)+'</li>'; }).join("")+'</ul></div>';
+    }
+
+    if(sweep.errors.length){
+      h += '<div class="panel err-panel"><h3>Could not read '+sweep.errors.length+' source'+
+        (sweep.errors.length>1?'s':'')+'</h3><ul>'+
+        sweep.errors.map(function(e){ return '<li><b>'+esc(e.where)+'</b> — '+esc(e.msg)+'</li>'; }).join("")+
+        '</ul></div>';
+    }
+
+    h += '<p class="sec-note" style="margin:10px 0 0">A sweep re-reads Gmail, Drive and Calendar and '+
+      'compares them to the ladder. It cannot write new steps by itself — splitting a new project into '+
+      'daily steps needs Claude. Instagram, Discord, TikTok and SoundCloud are not reachable from this page at all.</p>';
+    el("sweep").innerHTML = h;
+  }
+
   function recheckDoc(){
     var btn = el("recheckDoc"); if(!btn) return;
     if(!mcp){ btn.textContent = "Live data is off in this view"; btn.disabled = true; return; }
@@ -880,6 +1064,7 @@ td.num{font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;
   el("prev").addEventListener("click", function(){ viewDate = U.addDays(viewDate,-1); render(); });
   el("next").addEventListener("click", function(){ viewDate = U.addDays(viewDate, 1); render(); });
   el("todayBtn").addEventListener("click", function(){ viewDate = localToday(); render(); });
+  el("sweepBtn").addEventListener("click", sweepNow);
   document.addEventListener("keydown", function(e){
     if(e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
     if(e.key==="ArrowLeft"){ viewDate = U.addDays(viewDate,-1); render(); }

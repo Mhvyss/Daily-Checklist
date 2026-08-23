@@ -314,6 +314,182 @@ const snap = page => page.evaluate(() => ({
     await ctx.close();
   }
 
+  /* ── K. The sweep button, with no connectors ──────────────────────── */
+  section("K. Sweep with live data unavailable");
+  {
+    const { ctx, page } = await openAt(browser, "2026-08-22");
+    await page.click("#sweepBtn");
+    await page.waitForSelector("#s-sweep:not(.hide)");
+    const t = await page.innerText("#sweep");
+    check("says plainly that connectors are off", /connectors are off/i.test(t), t.slice(0, 120));
+    check("does not pretend it swept", !/already done/i.test(t));
+    console.log("   " + t.split("\n").filter(Boolean)[1]);
+    await ctx.close();
+  }
+
+  /* ── L. The sweep button against a stubbed connector layer ────────── */
+  section("L. Sweep detects new action items and finished work");
+  {
+    const ctx = await browser.newContext({
+      timezoneId: "America/New_York", viewport: { width: 1200, height: 1600 },
+    });
+    await cutFonts(ctx);
+    await ctx.addInitScript(clockShim.replace("__SEED__", String(ms("2026-08-22"))));
+
+    /* A stub shaped like the real connector responses. The recap carries one
+     * item the ladder knows and one it has never seen; the doc shows draft
+     * three finished and every note resolved. */
+    await ctx.addInitScript(() => {
+      const RECAP = [
+        "Hi Milan,", "",
+        "*Milan's Action Items: *", "",
+        "   - *Confirm* your PSAT date with your school administration",
+        "   - *Register* for the Regeneron science competition before the",
+        "   October deadline", "",
+        "*Dennis' Action Items: *", "",
+        "   - *Send* the Regeneron handbook", ""
+      ].join("\n");
+
+      const DOC = [
+        "# Draft 3", "",
+        Array(40).fill("word").join(" "), "",
+        "**Works Cited**", "",
+        "# Personal Essay Draft", ""
+      ].join("\n");
+
+      const SHEET = [
+        "| Artist Name | Tier | ig | Monthly Listeners | Sound/Notes | Date DMed | Follow-up Sent? | Replied? | Outcome | Next Action |  | Songs out? |",
+        "| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |",
+        "| luvfredo | 1 | x | 92844 |  | Aug 5 | Yes |  |  |  |  |  |"
+      ].join("\n");
+
+      const api = {
+        listTools: async () => ({ servers: [] }),
+        invalidate: async () => {},
+        watchTool: () => () => {},
+        callTool: async (server, tool, input) => {
+          const wrap = p => ({ content: [], payload: p });
+          if (server === "Gmail" && tool === "search_threads") return wrap({ threads: [{ id: "T1" }] });
+          if (server === "Gmail" && tool === "get_thread") return wrap({
+            messages: [{ sender: "dennis.oussenko@atomicmind.com", subject: "9/17 Meeting Recap",
+                         date: "2026-09-17T15:00:00Z", plaintextBody: RECAP }] });
+          if (server === "Google Drive" && tool === "read_file_content") {
+            if (String(input.fileId).startsWith("1apX"))
+              return wrap({ fileContent: DOC, commentThreads: [] });
+            return wrap({ fileContent: SHEET });
+          }
+          if (server === "Google Calendar" && tool === "list_events") return wrap({ events: [
+            { summary: "Judo", start: { dateTime: "2026-08-22T09:30:00-04:00" },
+              attendees: [{ self: true, responseStatus: "accepted" }] } ] });
+          throw { code: "not_in_manifest", message: "unexpected " + server + "/" + tool };
+        }
+      };
+      window.claude = { use: async n => (n === "mcp" ? api : null) };
+    });
+
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    const errs = [];
+    page.on("pageerror", e => errs.push(String(e)));
+    await page.goto(FILE, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.getElementById("headline").textContent !== "—");
+
+    await page.click("#sweepBtn");
+    await page.waitForFunction(() => !document.getElementById("sweepBtn").disabled);
+    const t = await page.innerText("#sweep");
+
+    check("no errors during the sweep", errs.length === 0, errs.join(" | "));
+    check("flags the unplanned Regeneron item", /Regeneron/.test(t), t.slice(0, 200));
+    check("says it has never seen it", /never seen/i.test(t));
+    check("does NOT flag the PSAT item, which is already planned",
+      !/never seen[\s\S]*PSAT/i.test(t.split("Already done")[0] || t));
+    check("counts the known item against the ladder", /1 item already on the ladder/.test(t), t);
+    check("spots draft three as finished", /Op-Ed draft three/i.test(t), t.slice(0, 400));
+    check("spots the resolved notes", /revision notes/i.test(t));
+    check("does not claim the empty personal essay is started", !/Personal essay draft —/.test(t));
+    check("reports no failed sources", !/Could not read/.test(t), t);
+    check("button re-enables", await page.isEnabled("#sweepBtn"));
+    console.log("   " + t.split("\n").filter(Boolean).slice(0, 8).join("\n   "));
+
+    /* The point of all this: finished work must leave the to-do list. */
+    const after = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll('#today .titem[data-cat="step"]')];
+      return rows.map(r => ({
+        proj: r.querySelector(".cat").textContent.trim(),
+        auto: r.classList.contains("auto"),
+        done: r.classList.contains("done"),
+        detail: (r.querySelector(".row-d") || {}).textContent || "",
+        idx: [...r.parentNode.children].indexOf(r),
+      }));
+    });
+    const oped = after.find(r => /Op-Ed/i.test(r.proj));
+    check("the op-ed step is struck off after the sweep", oped && oped.done,
+      JSON.stringify(oped));
+    check("it is marked as evidence, not a manual tick", oped && oped.auto);
+    check("it shows why it counts as done", oped && /1,?200 target|words/i.test(oped.detail),
+      oped && oped.detail);
+    check("both findings for the same project are kept",
+      oped && /1,?200 target/.test(oped.detail) && /comment threads/.test(oped.detail),
+      oped && oped.detail);
+    const other = after.find(r => !/Op-Ed/i.test(r.proj));
+    check("unrelated project steps are untouched", !other || !other.done,
+      JSON.stringify(other));
+    check("the finished step sinks below the live one",
+      !other || oped.idx > other.idx, JSON.stringify(after.map(r => r.proj)));
+    const count = await page.innerText("#todayCount");
+    check("progress counts the auto-completed step", /^[1-9]/.test(count), count);
+    console.log("   steps after sweep: " +
+      after.map(r => r.proj + (r.done ? " ✓done" : " ·open")).join("  |  "));
+    console.log("   progress: " + count);
+
+    /* And it must survive a reload, not just the current render. */
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.getElementById("headline").textContent !== "—");
+    const persisted = await page.evaluate(() =>
+      !!document.querySelector('#today .titem[data-cat="step"].auto'));
+    check("the finding survives a reload", persisted);
+    console.log("   survives reload: " + persisted);
+
+    await page.screenshot({ path: "shots/sweep.png", fullPage: false });
+    await ctx.close();
+  }
+
+  /* ── M. A source failing mid-sweep is contained ───────────────────── */
+  section("M. One connector failing does not sink the sweep");
+  {
+    const ctx = await browser.newContext({ timezoneId: "America/New_York", viewport: { width: 1200, height: 1200 } });
+    await cutFonts(ctx);
+    await ctx.addInitScript(clockShim.replace("__SEED__", String(ms("2026-08-22"))));
+    await ctx.addInitScript(() => {
+      const api = {
+        listTools: async () => ({ servers: [] }),
+        invalidate: async () => {},
+        watchTool: () => () => {},
+        callTool: async (server) => {
+          if (server === "Gmail") throw { code: "needs_reauth", message: "token expired", server: "Gmail" };
+          if (server === "Google Drive") throw { code: "server_unavailable", message: "upstream 503", retryable: true };
+          return { content: [], payload: { events: [] } };
+        }
+      };
+      window.claude = { use: async n => (n === "mcp" ? api : null) };
+    });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    await page.goto(FILE, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.getElementById("headline").textContent !== "—");
+    await page.click("#sweepBtn");
+    await page.waitForFunction(() => !document.getElementById("sweepBtn").disabled);
+    const t = await page.innerText("#sweep");
+    check("names the reconnect fix for Gmail", /Reconnect Gmail/i.test(t), t.slice(0, 300));
+    check("reports Drive as unreachable, not as a reauth", /unreachable/i.test(t), t.slice(0, 300));
+    check("does not collapse both into one generic banner",
+      /Gmail/.test(t) && /Drive/.test(t), t.slice(0, 300));
+    check("the rest of the page still renders",
+      (await page.$$("#today .titem")).length > 0);
+    console.log("   " + t.split("\n").filter(Boolean).slice(0, 4).join("\n   "));
+    await ctx.close();
+  }
+
   await browser.close();
 
   console.log("\n" + "─".repeat(64));

@@ -280,6 +280,75 @@
     ]
   };
 
+  /* ------------------------------------------------- recap drift detection */
+
+  /* Which of Dennis's action items the current ladder already covers. Anything
+   * a recap contains that matches none of these is work the planner has never
+   * seen, and is surfaced rather than silently dropped. */
+  var PLANNED = [
+    { re: /psat date|confirm.*psat/i,                     project: "psat" },
+    { re: /benchmark|practice test|scoresmart/i,          project: "psat" },
+    { re: /muhlenberg|fireside/i,                         project: "library" },
+    { re: /children'?s book|storytelling/i,               project: "childrensbook" },
+    { re: /schoolhouse|leads training|course challenge|certif/i, project: "schoolhouse" },
+    /* personal essay must be tested before the op-ed rule: the essay item
+     * says "branching off from the op-ed material" and would match /op-ed/. */
+    { re: /personal essay/i,                              project: "essay" },
+    { re: /draft (two|2|three|3)|1,?200 words|cut.*draft|op-?ed/i, project: "oped" },
+    { re: /dialogue/i,                                    project: "dialogues" }
+  ];
+
+  /** Pull the "Milan's Action Items" bullets out of a recap email body. */
+  function parseActionItems(body) {
+    if (!body) return [];
+    var text = String(body).replace(/\r/g, "");
+    var start = text.search(/Milan'?s\s*Action\s*Items/i);
+    if (start < 0) return [];
+    var rest = text.slice(start);
+    rest = rest.slice(rest.indexOf("\n") + 1);
+    var stop = rest.search(/Dennis'?\s*Action\s*Items|^\s*(With|We're all set|Talk soon|All the best)/im);
+    if (stop > 0) rest = rest.slice(0, stop);
+
+    var items = [], cur = null;
+    rest.split("\n").forEach(function (raw) {
+      var line = raw.replace(/\s+$/, "");
+      var bullet = line.match(/^\s*[-•*]\s+(.+)$/);
+      if (bullet && !/^\s*\*[A-Z][^*]*\*\s*:?\s*$/.test(line)) {
+        if (cur) items.push(cur);
+        cur = bullet[1];
+      } else if (cur && /\S/.test(line)) {
+        cur += " " + line.trim();      // wrapped continuation of the bullet
+      } else if (cur) {
+        items.push(cur); cur = null;
+      }
+    });
+    if (cur) items.push(cur);
+
+    return items
+      .map(function (s) { return s.replace(/\*/g, "").replace(/\s+/g, " ").trim(); })
+      .filter(function (s) { return s.length > 8; });
+  }
+
+  /** Split recap items into ones the ladder covers and ones it does not. */
+  function classifyActionItems(items) {
+    var known = [], unknown = [];
+    (items || []).forEach(function (t) {
+      var hit = null;
+      for (var i = 0; i < PLANNED.length; i++) {
+        if (PLANNED[i].re.test(t)) { hit = PLANNED[i].project; break; }
+      }
+      if (hit) known.push({ text: t, project: hit });
+      else unknown.push({ text: t });
+    });
+    return { known: known, unknown: unknown };
+  }
+
+  /** Names the ladder uses, for reporting which project an item mapped to. */
+  function projectName(id) {
+    var p = DATA.projects.filter(function (x) { return x.id === id; })[0];
+    return p ? p.name : id;
+  }
+
   /* --------------------------------------------------------------- engine */
 
   var FOLLOW_UP_DAYS = 7;
@@ -366,12 +435,19 @@
     };
   }
 
-  function projectStepsFor(today) {
+  /* `satisfied` maps a project id to why the sources say its work is already
+   * finished (e.g. draft three is in the doc at 1,197 words). Steps for that
+   * project are still listed, but marked done with the evidence — the page
+   * should never keep asking for work it can see you have done. */
+  function projectStepsFor(today, satisfied) {
+    satisfied = satisfied || {};
     var out = [];
     DATA.projects.forEach(function (p) {
       p.steps.forEach(function (s) {
         if (s.date === today) {
           out.push({
+            satisfied: !!satisfied[p.id],
+            satisfiedWhy: satisfied[p.id] || null,
             projectId: p.id,
             project: p.name,
             deadline: p.deadline,
@@ -509,12 +585,12 @@
     var shown = all.slice(0, MAX_ROSTER_ACTIONS_PER_DAY);
     var queued = all.slice(MAX_ROSTER_ACTIONS_PER_DAY);
 
-    var steps = projectStepsFor(today);
+    var steps = projectStepsFor(today, opts.satisfied);
     var wk = weeklyRemake(today);
 
     var mins = 0;
     DATA.nonNegotiables.forEach(function (n) { mins += n.mins; });
-    steps.forEach(function (s) { mins += s.mins; });
+    steps.forEach(function (s) { if (!s.satisfied) mins += s.mins; });
     mins += shown.length * 4;
     if (wk.status !== "on-track") mins += wk.mins;
 
@@ -571,6 +647,9 @@
     dmsThisWeek: dmsThisWeek,
     projectStepsFor: projectStepsFor,
     warningsFor: warningsFor,
+    parseActionItems: parseActionItems,
+    classifyActionItems: classifyActionItems,
+    projectName: projectName,
     util: { dayNum: dayNum, isoOf: isoOf, dow: dow, weekStart: weekStart, addDays: addDays, daysBetween: daysBetween, pretty: pretty, shortDate: shortDate },
     MAX_ROSTER_ACTIONS_PER_DAY: MAX_ROSTER_ACTIONS_PER_DAY,
     FOLLOW_UP_DAYS: FOLLOW_UP_DAYS
