@@ -58,3 +58,56 @@ otherwise.
 Ticks and logged follow-ups live in `localStorage` under `milan-daysheet-v1`,
 private to the browser. Every read and write is wrapped, so a private window
 or blocked storage degrades to a working page without persistence.
+
+## Keeping up with change
+
+Three layers, weakest to strongest.
+
+**1. Live re-read (automatic, every open).** Calendar, roster sheet and unread
+mail are re-read through the `mcp` capability. This keeps *data* current. It
+cannot notice a new project.
+
+**2. Sweep everything now (a button).** Re-reads all four reachable sources
+and diffs them against the ladder:
+
+- The newest `Meeting Recap` from Dennis is parsed for its "Milan's Action
+  Items" block. Each item is matched against `PLANNED` in `src/engine.js`.
+  Anything unmatched is surfaced as work the planner has never seen.
+- The Op-Ed doc is re-counted and its comment threads read. Draft three inside
+  the ~1,200 target, a non-empty personal-essay section, or zero open notes
+  each count as evidence that planned work is finished. Evidence marks that
+  project's steps done in place, with the reason, and sinks them below live
+  work.
+
+The sweep reports; it does not re-plan. Writing a new back-planned ladder
+needs a model.
+
+**3. Morning re-plan (a Routine).** A scheduled Claude session re-sweeps, turns
+new action items into new projects with daily steps, re-anchors any ladder
+that has fallen into the past, drops finished work, and republishes to the
+same artifact URL. It runs `verify.js` and `browser-verify.js` first and
+refuses to publish if either fails — a stale page beats a broken one.
+
+### Adding a project by hand
+
+Append to `DATA.projects` in `src/engine.js`:
+
+```js
+{
+  id: "regeneron",
+  name: "Regeneron entry",
+  deadline: "2026-10-15",
+  deadlineLabel: "Submission closes Oct 15",
+  why: "Why this matters and where it came from.",
+  steps: [
+    { date: "2026-09-01", text: "One sitting's worth of work.", mins: 30 },
+  ]
+}
+```
+
+Then add a pattern to `PLANNED` so future sweeps recognise it as covered.
+Order matters — specific patterns before general ones, which is why
+`/personal essay/` is tested before `/op-?ed/`.
+
+Run `node build.js && node verify.js && node browser-verify.js` before
+publishing.
