@@ -56,7 +56,7 @@
   /* ----------------------------------------------------------------- data */
 
   var DATA = {
-    snapshot: "2026-08-24",
+    snapshot: "2026-08-25",
     owner: "Milan",
     timezone: "America/New_York",
 

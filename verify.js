@@ -156,16 +156,16 @@ section("6. Staleness / conflict warnings");
 const d22 = E.buildDay("2026-08-22");
 check("Aug 22 has no snapshot-age warning (snapshot is today)",
   !d22.warnings.some(w => w.id === "snapshot-age"));
-// Snapshot is 2026-08-24, so Aug 26 is 2 days old (medium) and Aug 27 is 3 (high).
-const d25 = E.buildDay("2026-08-26");
+// Snapshot is 2026-08-25, so Aug 27 is 2 days old (medium) and Aug 28 is 3 (high).
+const d25 = E.buildDay("2026-08-27");
 const age = d25.warnings.find(w => w.id === "snapshot-age");
-check("Aug 26 warns the sweep is 2 days old", !!age && age.level === "medium",
+check("Aug 27 warns the sweep is 2 days old", !!age && age.level === "medium",
   age ? age.level : "missing");
-const age26 = E.buildDay("2026-08-27").warnings.find(w => w.id === "snapshot-age");
-check("Aug 27 escalates the stale sweep to high", !!age26 && age26.level === "high",
+const age26 = E.buildDay("2026-08-28").warnings.find(w => w.id === "snapshot-age");
+check("Aug 28 escalates the stale sweep to high", !!age26 && age26.level === "high",
   age26 ? age26.level : "missing");
 check("Live mode suppresses the snapshot-age warning",
-  !E.buildDay("2026-08-26", { live: true }).warnings.some(w => w.id === "snapshot-age"));
+  !E.buildDay("2026-08-27", { live: true }).warnings.some(w => w.id === "snapshot-age"));
 
 // Both invites have since been answered, so nothing should nag about them.
 const anyRsvp = d => E.buildDay(d).warnings.filter(x => x.id.startsWith("rsvp-")).length;
