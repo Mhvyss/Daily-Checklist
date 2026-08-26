@@ -56,7 +56,7 @@
   /* ----------------------------------------------------------------- data */
 
   var DATA = {
-    snapshot: "2026-08-25",
+    snapshot: "2026-08-26",
     owner: "Milan",
     timezone: "America/New_York",
 
@@ -182,7 +182,7 @@
         deadlineLabel: "Report progress to Dennis, Thu Sep 3",
         why: "Muhlenberg has a 4–6 month application runway, so the outreach has to start now to be worth anything.",
         steps: [
-          { date: "2026-08-25", text: "Find the Muhlenberg Library programming contact and their proposal requirements.", mins: 25 },
+          { date: "2026-08-26", text: "Find the Muhlenberg Library programming contact and their proposal requirements.", mins: 25 },
           { date: "2026-08-27", text: "Draft the fireside-chat pitch email — format, timing, your mom as the Stanford nutrition expert.", mins: 30 },
           { date: "2026-08-28", text: "Send the pitch email.", mins: 10 }
         ]
@@ -204,7 +204,7 @@
         name: "Schoolhouse Dialogues #3",
         deadline: "2026-09-03",
         deadlineLabel: "Dennis session, Thu Sep 3",
-        why: "Two done (DEI, foreign intervention). Three is the portfolio minimum; Dennis suggested aiming for five.",
+        why: "Two done (DEI, foreign intervention). Three is the portfolio minimum; Dennis suggested aiming for five. Schoolhouse also wrote on Aug 25: Fall Dialogues Clubs start in about two weeks and run Sep–Dec every other week, which is the cheaper route to five than booking them one at a time.",
         steps: [
           { date: "2026-08-26", text: "Book dialogue #3 at schoolhouse.world/dialogues.", mins: 10 },
           { date: "2026-09-02", text: "Complete dialogue #3.", mins: 60 }
@@ -214,8 +214,6 @@
 
     /* Calendar snapshot. rsvp:"needsAction" means an unanswered invite. */
     calendar: [
-      { date: "2026-08-23", time: "8:00pm", title: "LAIVY — Mercury Lounge", rsvp: null, conflict: "ticketSold" },
-      { date: "2026-08-24", time: "7:00–8:00am", title: "Judo", rsvp: null },
       { date: "2026-08-26", time: "7:00–8:00am", title: "Judo", rsvp: null },
       { date: "2026-08-27", time: "2:45–3:45pm", title: "Milan — Op-Ed (Brenna Feeney)", rsvp: null },
       { date: "2026-08-28", time: "7:00–8:00pm", title: "slayr — Half Blood Tour, Irving Plaza", rsvp: null },
@@ -225,23 +223,28 @@
       { date: "2026-09-03", time: "2:00–3:00pm", title: "Milan | Dennis | HA Session", rsvp: null },
       { date: "2026-09-03", time: "7:00–9:00pm", title: "slayr — Half Blood Tour, Irving Plaza", rsvp: null },
       { date: "2026-09-05", time: "9:30–11:00am", title: "Judo basics", rsvp: null },
-      { date: "2026-09-07", time: "7:00–8:00am", title: "Judo", rsvp: null }
+      { date: "2026-09-07", time: "7:00–8:00am", title: "Judo", rsvp: null },
+      { date: "2026-09-09", time: "7:00–8:00am", title: "Judo", rsvp: null }
     ],
 
     /* Action items pulled out of message bodies, not just subject lines. */
     mail: [
-      { id: "scoresmart", from: "Rachel Potts", date: "2026-08-20", text: "ScoreSmart account is live; login is in her Aug 20 email.", urgent: false }
+      { id: "scoresmart", from: "Rachel Potts", date: "2026-08-20", text: "ScoreSmart account is live; login is in her Aug 20 email.", urgent: false },
+      { id: "dialogues-club", from: "Schoolhouse (Rebecca)", date: "2026-08-25", text: "Fall Dialogues Clubs kick off in about two weeks and she asks you to sign up right away. Clubs run Sep–Dec, meet an hour every other week, and 3+ sessions earns the Dialogues Portfolio Dennis wants you building.", urgent: true },
+      { id: "math-placement", from: "Ms. Achenbaum (Avenues)", date: "2026-08-26", text: "You wrote this morning asking to be considered for Advanced Integrated Math after Ms. Rowe connected you. Nothing to do until she replies — but chase it if the school year starts without an answer.", urgent: false }
     ],
 
-    /* Read out of the shared Google Doc "Milan - Op-Ed" (modified Aug 22). */
+    /* Read out of the shared Google Doc "Milan - Op-Ed" (modified Aug 22).
+     * Counts exclude each section's Works Cited block, so draft two and
+     * draft three each read 28 words lower than a raw section count. */
     doc: {
       title: "Milan - Op-Ed",
       fileId: "1apXn2ledIKVEvbV9AdOsC6jPmr-GsYLt1v2aS7Oyun8",
       drafts: [
-        { name: "Draft 1", words: 4042 },
-        { name: "Draft 2", words: 1838 },
-        { name: "Op-Ed Draft (sectioned working copy)", words: 686 },
-        { name: "Draft 3", words: 1225, target: 1200, onTarget: true },
+        { name: "Draft 1", words: 4035 },
+        { name: "Draft 2", words: 1804 },
+        { name: "Op-Ed Draft (sectioned working copy)", words: 683 },
+        { name: "Draft 3", words: 1197, target: 1200, onTarget: true },
         { name: "Personal Essay Draft", words: 0, empty: true }
       ],
       /* All 8 comment threads (including the 4 revision notes Milan left
@@ -515,7 +518,7 @@
         id: "doc-vs-recap",
         level: "low",
         title: "One of Dennis's action items is already done",
-        body: "The 8/20 recap asks you to cut draft two to ~1,200 words as a new draft three. Draft 3 is already in the doc at 1,225 words. Tell him rather than redoing it."
+        body: "The 8/20 recap asks you to cut draft two to ~1,200 words as a new draft three. Draft 3 is already in the doc at 1,197 words. Tell him rather than redoing it."
       });
     }
 

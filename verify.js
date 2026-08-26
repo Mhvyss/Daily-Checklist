@@ -156,16 +156,16 @@ section("6. Staleness / conflict warnings");
 const d22 = E.buildDay("2026-08-22");
 check("Aug 22 has no snapshot-age warning (snapshot is today)",
   !d22.warnings.some(w => w.id === "snapshot-age"));
-// Snapshot is 2026-08-25, so Aug 27 is 2 days old (medium) and Aug 28 is 3 (high).
-const d25 = E.buildDay("2026-08-27");
+// Snapshot is 2026-08-26, so Aug 28 is 2 days old (medium) and Aug 29 is 3 (high).
+const d25 = E.buildDay("2026-08-28");
 const age = d25.warnings.find(w => w.id === "snapshot-age");
-check("Aug 27 warns the sweep is 2 days old", !!age && age.level === "medium",
+check("Aug 28 warns the sweep is 2 days old", !!age && age.level === "medium",
   age ? age.level : "missing");
-const age26 = E.buildDay("2026-08-28").warnings.find(w => w.id === "snapshot-age");
-check("Aug 28 escalates the stale sweep to high", !!age26 && age26.level === "high",
+const age26 = E.buildDay("2026-08-29").warnings.find(w => w.id === "snapshot-age");
+check("Aug 29 escalates the stale sweep to high", !!age26 && age26.level === "high",
   age26 ? age26.level : "missing");
 check("Live mode suppresses the snapshot-age warning",
-  !E.buildDay("2026-08-27", { live: true }).warnings.some(w => w.id === "snapshot-age"));
+  !E.buildDay("2026-08-28", { live: true }).warnings.some(w => w.id === "snapshot-age"));
 
 // Both invites have since been answered, so nothing should nag about them.
 const anyRsvp = d => E.buildDay(d).warnings.filter(x => x.id.startsWith("rsvp-")).length;
@@ -192,9 +192,20 @@ console.log(`   Both invites answered — 0 RSVP warnings on Aug 23 and Aug 26.`
   console.log(`   Escalation still works: 5d medium → 2d high → past, gone.`);
 }
 
-// Ticket conflict disappears once the show is past
-check("LAIVY conflict shows Aug 22", d22.warnings.some(w => w.id === "conflict-2026-08-23"));
-check("LAIVY conflict gone by Aug 24", !E.buildDay("2026-08-24").warnings.some(w => w.id === "conflict-2026-08-23"));
+// Ticket conflict fires while the show is ahead and disappears once it is past.
+// The LAIVY show (Aug 23) has now dropped out of the live calendar window, so
+// drive the same logic with a temporary sold-ticket event and restore after.
+{
+  const saved = E.DATA.calendar.slice();
+  E.DATA.calendar.push({ date: "2026-08-30", time: "8:00pm", title: "TEST sold show", rsvp: null, conflict: "ticketSold" });
+  const has = d => E.buildDay(d).warnings.some(w => w.id === "conflict-2026-08-30");
+  check("sold-ticket conflict shows while the show is ahead", has("2026-08-28"));
+  check("sold-ticket conflict shows on the day itself", has("2026-08-30"));
+  check("sold-ticket conflict gone once the show is past", !has("2026-08-31"));
+  E.DATA.calendar.length = 0; saved.forEach(e => E.DATA.calendar.push(e));
+  check("calendar restored after the conflict probe",
+    !E.DATA.calendar.some(e => e.title === "TEST sold show"));
+}
 
 // Roster spike warning on the Aug 24 cliff
 check("Roster spike warning on Aug 24", E.buildDay("2026-08-24").warnings.some(w => w.id === "roster-spike"));
@@ -362,7 +373,8 @@ section("9. A held project asks for nothing but does not disappear");
   check("the ladder marks it held", !!sh.onHold && sh.onHold.waitingOn === "Dennis");
 
   // Other projects are untouched.
-  const otherSteps = E.buildDay("2026-08-25").steps.map(s => s.projectId);
+  // Aug 26 is the re-anchored day that carries live steps (psat, library, dialogues).
+  const otherSteps = E.buildDay("2026-08-26").steps.map(s => s.projectId);
   check("other projects still produce steps", otherSteps.length > 0, JSON.stringify(otherSteps));
   check("schoolhouse is not among them", !otherSteps.includes("schoolhouse"));
 
